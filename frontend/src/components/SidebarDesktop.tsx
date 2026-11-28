@@ -35,7 +35,7 @@ export function SidebarDesktop({
 }: SidebarDesktopProps) {
 
     return (
-        <aside className="w-[280px] lg:w-[300px] bg-[#111029] text-white h-full p-6 flex flex-col justify-between shrink-0 shadow-xl">
+        <aside className="w-[280px] lg:w-[300px] bg-[#111029] text-white min-h-screen self-stretch p-6 flex flex-col justify-between shrink-0 shadow-xl">
 
             <div>
 

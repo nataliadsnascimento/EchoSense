@@ -12,6 +12,7 @@ import { SignupDesktop } from './pages/desktop/SignupDesktop';
 import { SelectEnvironmentDesktop } from './pages/desktop/SelectEnvironmentDesktop';
 import { CustomizeEnvironmentDesktop } from './pages/desktop/CustomizeEnvironmentDesktop';
 import { HomeDesktop } from './pages/desktop/HomeDesktop';
+import {DetectedSoundsDesktop} from "./pages/desktop/DetectedSoundsDesktop";
 
 // === Importações do Mobile ===
 import { SplashScreen } from './pages/mobile/SplashScreen';
@@ -62,8 +63,8 @@ export function App() {
     const [telaAtual, setTelaAtual] = useState('splash');
 
     // Dados do usuário
-    const [userName, setUserName] = useState('Natália');
-    const [userEmail, setUserEmail] = useState('carlos.melo@upe.br');
+    const [userName, setUserName] = useState('');
+    const [userEmail, setUserEmail] = useState('');
 
     // Alerta em tempo real
     const [alertaAtivo, setAlertaAtivo] = useState<{
@@ -78,7 +79,7 @@ export function App() {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     // Estados do ambiente desktop
-    const [ambienteEscolhido, setAmbienteEscolhido] = useState('trabalho');
+    const [ambienteEscolhido, setAmbienteEscolhido] = useState('');
     const [nomeOutro, setNomeOutro] = useState('');
 
     useEffect(() => {
@@ -147,8 +148,8 @@ export function App() {
             setTelaAtual('historico-alertas');
         }
 
-        if (pagina === 'detectar') {
-            setTelaAtual('detectar-sons');
+        if (pagina === 'detectar' || pagina === 'detectar-sons' || pagina === 'detected-sounds') {
+            setTelaAtual('detected-sounds');
         }
     };
 
@@ -323,19 +324,26 @@ export function App() {
             telaAtual === 'detectar-sons'
         ) {
             return (
-                <DetectedSounds
+                <DetectedSoundsDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    environmentName={nomeOutro || ambienteEscolhido}
+                    availableEnvironments={['Casa', 'Trabalho', 'Escritório']}
+                    onChangeEnvironment={(novoAmbiente) => {
+                        setAmbienteEscolhido(novoAmbiente);
+                        setNomeOutro('');
+                    }}
                     onBack={() => setTelaAtual('home')}
-                    onSelectAlert={(alerta: any) => {
-                        const nomeSom =
-                            alerta?.name || 'Alarme de Incêndio';
-
+                    onSelectAlert={(alerta) => {
                         setAlertaAtivo({
-                            soundName: nomeSom,
-                            confidence: alerta?.confidence || '95%',
-                            time: alerta?.time || '10:30',
-                            icon: getSoundIcon(nomeSom)
+                            soundName: alerta.name,
+                            confidence: alerta.confidence,
+                            time: alerta.timestamp,
+                            icon: getSoundIcon(alerta.name)
                         });
                     }}
+                    onNavigate={navegarDesktop}
+                    onLogout={() => setTelaAtual('login')}
                 />
             );
         }
