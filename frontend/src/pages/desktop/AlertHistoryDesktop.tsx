@@ -590,6 +590,7 @@ export function AlertHistoryDesktop({
                                     )}
                                 </div>
                             </div>
+                        </div>
 
                         {/* TABELA / LISTA */}
                         <div className="flex-1 overflow-x-auto rounded-xl border border-[#25213D]">
