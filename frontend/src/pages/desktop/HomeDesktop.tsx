@@ -40,29 +40,29 @@ interface HomeDesktopProps {
 }
 
 export function HomeDesktop({
-    userName,
-    userEmail,
-    currentEnvironment = 'Casa',
-    deviceCount = 3,
-    alerts = [
-        { id: '1', sound: 'Campainha', time: 'Hoje, 19:23', confidence: '98%', level: 'Alto', isNew: true },
-        { id: '2', sound: 'Choro de bebê', time: 'Hoje, 08:15', confidence: '97%', level: 'Médio' },
-        { id: '3', sound: 'Alarme', time: 'Ontem, 23:47', confidence: '98%', level: 'Crítico' },
-        { id: '4', sound: 'Porta batendo', time: 'Ontem, 19:30', confidence: '93%', level: 'Médio' },
-        { id: '5', sound: 'Cachorro latindo', time: 'Ontem, 18:06', confidence: '91%', level: 'Baixo' },
-    ],
-    frequentSounds = [
-        { name: 'Campainha', percentage: 45, color: 'bg-purple-500' },
-        { name: 'Choro de bebê', percentage: 30, color: 'bg-purple-400' },
-        { name: 'Alarme', percentage: 15, color: 'bg-rose-500' },
-    ],
-    onNavigate,
-    onNavigateToHistory,
-    onNavigateToDetect,
-    onNavigateToAdvancedAnalysis,
-    onLogout
-}: HomeDesktopProps) {
-    const firstName = userName.split(' ')[0];
+                                userName,
+                                userEmail,
+                                currentEnvironment = 'Casa',
+                                deviceCount = 3,
+                                alerts = [
+                                    { id: '1', sound: 'Campainha', time: 'Hoje, 19:23', confidence: '98%', level: 'Alto', isNew: true },
+                                    { id: '2', sound: 'Choro de bebê', time: 'Hoje, 08:15', confidence: '97%', level: 'Médio' },
+                                    { id: '3', sound: 'Alarme', time: 'Ontem, 23:47', confidence: '98%', level: 'Crítico' },
+                                    { id: '4', sound: 'Porta batendo', time: 'Ontem, 19:30', confidence: '93%', level: 'Médio' },
+                                    { id: '5', sound: 'Cachorro latindo', time: 'Ontem, 18:06', confidence: '91%', level: 'Baixo' },
+                                ],
+                                frequentSounds = [
+                                    { name: 'Campainha', percentage: 45, color: 'bg-purple-500' },
+                                    { name: 'Choro de bebê', percentage: 30, color: 'bg-purple-400' },
+                                    { name: 'Alarme', percentage: 15, color: 'bg-rose-500' },
+                                ],
+                                onNavigate,
+                                onNavigateToHistory,
+                                onNavigateToDetect,
+                                onNavigateToAdvancedAnalysis,
+                                onLogout
+                            }: HomeDesktopProps) {
+    const firstName = (userName.trim() || 'Usuário').split(' ')[0];
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
     // Estado dinâmico para o ambiente atual e lista de ambientes disponíveis
@@ -204,12 +204,18 @@ export function HomeDesktop({
                             <span className="absolute top-2 right-2 w-2 h-2 bg-purple-500 rounded-full"></span>
                         </button>
 
-                        <div className="bg-[#111029] border border-white/5 px-3 py-1.5 rounded-2xl flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => onNavigate?.('perfil')}
+                            title="Abrir meu perfil"
+                            className="bg-[#111029] hover:bg-[#191738] border border-white/5 px-3 py-1.5 rounded-2xl flex items-center gap-3 transition-colors cursor-pointer"
+                        >
                             <div className="w-8 h-8 rounded-xl bg-purple-600/30 text-purple-300 flex items-center justify-center font-bold text-xs">
                                 {firstName.charAt(0)}
                             </div>
                             <span className="text-xs font-semibold pr-2">{firstName}</span>
-                        </div>
+                        </button>
+
                     </div>
                 </header>
 
@@ -346,13 +352,20 @@ export function HomeDesktop({
                                 </div>
                                 <span className="text-[10px] text-purple-300/50">Hoje, 10:24</span>
                             </div>
+
                             <div>
                                 <h4 className="font-bold text-sm mb-1">Tudo sincronizado</h4>
                                 <p className="text-[11px] text-purple-300/60">Os eventos estão salvos com segurança.</p>
                             </div>
-                            <button className="flex items-center gap-2 text-xs text-purple-400 hover:text-purple-300 font-semibold mt-4 transition-colors cursor-pointer">
+
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('sincronizacao-offline')}
+                                className="flex items-center gap-2 text-xs text-purple-400 hover:text-purple-300 font-semibold mt-4 transition-colors cursor-pointer"
+                            >
                                 <RefreshCw size={14} /> Sincronizar agora
                             </button>
+
                         </div>
                     </div>
                 </div>
@@ -381,45 +394,45 @@ export function HomeDesktop({
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                                 <thead>
-                                    <tr className="border-b border-white/5 text-[10px] uppercase font-bold text-purple-300/40">
-                                        <th className="pb-3 font-medium">Som detectado</th>
-                                        <th className="pb-3 font-medium">Data e hora</th>
-                                        <th className="pb-3 font-medium">Confiança</th>
-                                        <th className="pb-3 font-medium">Nível</th>
-                                        <th className="pb-3 font-medium text-right"></th>
-                                    </tr>
+                                <tr className="border-b border-white/5 text-[10px] uppercase font-bold text-purple-300/40">
+                                    <th className="pb-3 font-medium">Som detectado</th>
+                                    <th className="pb-3 font-medium">Data e hora</th>
+                                    <th className="pb-3 font-medium">Confiança</th>
+                                    <th className="pb-3 font-medium">Nível</th>
+                                    <th className="pb-3 font-medium text-right"></th>
+                                </tr>
                                 </thead>
                                 <tbody className="divide-y divide-white/5 text-xs">
-                                    {alerts.map((alert) => {
-                                        let badgeColor = "bg-purple-500/20 text-purple-300";
-                                        if (alert.level === 'Crítico') badgeColor = "bg-rose-500/20 text-rose-400";
-                                        if (alert.level === 'Alto') badgeColor = "bg-amber-500/20 text-amber-400";
-                                        if (alert.level === 'Baixo') badgeColor = "bg-emerald-500/20 text-emerald-400";
+                                {alerts.map((alert) => {
+                                    let badgeColor = "bg-purple-500/20 text-purple-300";
+                                    if (alert.level === 'Crítico') badgeColor = "bg-rose-500/20 text-rose-400";
+                                    if (alert.level === 'Alto') badgeColor = "bg-amber-500/20 text-amber-400";
+                                    if (alert.level === 'Baixo') badgeColor = "bg-emerald-500/20 text-emerald-400";
 
-                                        return (
-                                            <tr key={alert.id} className="hover:bg-white/[0.02] transition-colors group">
-                                                <td className="py-3.5 flex items-center gap-2 font-semibold">
+                                    return (
+                                        <tr key={alert.id} className="hover:bg-white/[0.02] transition-colors group">
+                                            <td className="py-3.5 flex items-center gap-2 font-semibold">
                                                     <span className="w-7 h-7 rounded-lg bg-purple-600/10 flex items-center justify-center text-purple-300">
                                                         <Activity size={14} />
                                                     </span>
-                                                    {alert.sound}
-                                                    {alert.isNew && (
-                                                        <span className="bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md">NOVO</span>
-                                                    )}
-                                                </td>
-                                                <td className="py-3.5 text-purple-300/70">{alert.time}</td>
-                                                <td className="py-3.5 font-medium">{alert.confidence}</td>
-                                                <td className="py-3.5">
+                                                {alert.sound}
+                                                {alert.isNew && (
+                                                    <span className="bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md">NOVO</span>
+                                                )}
+                                            </td>
+                                            <td className="py-3.5 text-purple-300/70">{alert.time}</td>
+                                            <td className="py-3.5 font-medium">{alert.confidence}</td>
+                                            <td className="py-3.5">
                                                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeColor}`}>
                                                         {alert.level}
                                                     </span>
-                                                </td>
-                                                <td className="py-3.5 text-right text-purple-300/40 group-hover:text-white transition-colors">
-                                                    <ChevronRight size={16} className="inline" />
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
+                                            </td>
+                                            <td className="py-3.5 text-right text-purple-300/40 group-hover:text-white transition-colors">
+                                                <ChevronRight size={16} className="inline" />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                                 </tbody>
                             </table>
                         </div>
