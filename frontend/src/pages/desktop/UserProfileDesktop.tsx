@@ -50,7 +50,7 @@ const opcoesPerfil = [
     }
 ];
 
-export function PerfilUsuarioDesktop({
+export function UserProfileDesktop({
     userName,
     userEmail,
     onNavigate,

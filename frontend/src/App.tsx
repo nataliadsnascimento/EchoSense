@@ -2,9 +2,9 @@
 import React, { useState, useEffect } from 'react';
 
 // === Importações do Desktop ===
-import { ConfiguracoesDesktop } from './pages/desktop/ConfiguracoesDesktop';
-import { PerfilUsuarioDesktop } from './pages/desktop/PerfilUsuarioDesktop';
-import { SincronizacaoOfflineDesktop } from './pages/desktop/SincronizacaoOfflineDesktop';
+import { SettingsDesktop } from './pages/desktop/SettingsDesktop';
+import { UserProfileDesktop } from './pages/desktop/UserProfileDesktop';
+import { OfflineSyncDesktop } from './pages/desktop/OfflineSyncDesktop';
 import { SplashScreenDesktop } from './pages/desktop/SplashScreenDesktop';
 import { OnboardingDesktop } from './pages/desktop/OnboardingDesktop';
 import { LoginDesktop } from './pages/desktop/LoginDesktop';
@@ -29,7 +29,7 @@ import { AlertScreen } from './pages/mobile/AlertScreen';
 import { SoundDetector } from './pages/mobile/SoundDetector';
 import { AlertHistory } from './pages/mobile/AlertHistory';
 import { HistoryFilter } from './pages/mobile/HistoryFilter';
-import { AlertDetails } from './components/AlertDetails.tsx';
+import { AlertDetails } from './components/AlertDetails';
 
 // === Componentes Globais / Modais ===
 import { Sidebar } from './components/Sidebar';
@@ -284,7 +284,7 @@ export function App() {
         // Configurações Desktop
         if (telaAtual === 'configuracoes') {
             return (
-                <ConfiguracoesDesktop
+                <SettingsDesktop
                     userName={userName}
                     userEmail={userEmail}
                     onNavigate={navegarDesktop}
@@ -296,7 +296,7 @@ export function App() {
         // Perfil do Usuário Desktop
         if (telaAtual === 'perfil') {
             return (
-                <PerfilUsuarioDesktop
+                <UserProfileDesktop
                     userName={userName}
                     userEmail={userEmail}
                     onNavigate={navegarDesktop}
@@ -308,7 +308,7 @@ export function App() {
         // Sincronização Offline Desktop
         if (telaAtual === 'sincronizacao-offline') {
             return (
-                <SincronizacaoOfflineDesktop
+                <OfflineSyncDesktop
                     userName={userName}
                     userEmail={userEmail}
                     onNavigate={navegarDesktop}

@@ -51,7 +51,7 @@ const eventosPendentes = [
     }
 ];
 
-export function SincronizacaoOfflineDesktop({
+export function OfflineSyncDesktop({
     userName,
     userEmail,
     onNavigate,

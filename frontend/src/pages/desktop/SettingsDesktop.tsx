@@ -90,7 +90,7 @@ function Interruptor({
     );
 }
 
-export function ConfiguracoesDesktop({
+export function SettingsDesktop({
     userName = 'Natália',
     userEmail = '',
     onNavigate,
