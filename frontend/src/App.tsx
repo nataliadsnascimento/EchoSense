@@ -16,6 +16,8 @@ import { AdvancedAnalysisDesktop } from './pages/desktop/AdvancedAnalysisDesktop
 import { SoundDetectorDesktop } from './pages/desktop/SoundDetectorDesktop';
 import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
 import {AlertHistoryDesktop} from "./pages/desktop/AlertHistoryDesktop";
+import {AlertDetectedDesktop } from './pages/desktop/AlertDetectedDesktop';
+import {AlertDetailsDesktop} from "./pages/desktop/AlertDetailsDesktop";
 
 // === Importações do Mobile ===
 import { SplashScreen } from './pages/mobile/SplashScreen';
@@ -115,6 +117,15 @@ export function App() {
             title: string;
             confidence: string;
             dateOrTime: string;
+            environment?: string;
+        } | null>(null);
+
+    const [detalhesAlertaDesktop, setDetalhesAlertaDesktop] =
+        useState<{
+            title: string;
+            confidence: number | string;
+            dateOrTime: string;
+            environment?: string;
         } | null>(null);
 
     const irParaLogin = () => setTelaAtual('login');
@@ -145,7 +156,11 @@ export function App() {
         }
 
         else if (pagina === 'alertas') {
-            setTelaAtual('historico-alertas');
+            setTelaAtual('alertas');
+        }
+
+        else if (pagina === 'detalhes-alerta') {
+            setTelaAtual('detalhes-alerta');
         }
 
         else if (pagina === 'detectar' || pagina === 'detectar-sons' || pagina === 'detected-sounds') {
@@ -359,6 +374,54 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onNavigate={navegarDesktop}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
+                />
+            );
+        }
+
+        if (telaAtual === 'alertas') {
+            return (
+                <AlertDetectedDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onViewDetails={(alertaAtual) => {
+                        setDetalhesAlertaDesktop({
+                            title: alertaAtual.sound,
+                            confidence: alertaAtual.confidence,
+                            dateOrTime: alertaAtual.time,
+                            environment: alertaAtual.environment || (nomeOutro || ambienteEscolhido)
+                        });
+                        setTelaAtual('detalhes-alerta');
+                    }}
+                    onNavigate={navegarDesktop}
+                    onNavigateToHistory={() => setTelaAtual('historico-alertas')}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
+                />
+            );
+        }
+
+        if (telaAtual === 'detalhes-alerta') {
+            return (
+                <AlertDetailsDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
+                    alert={detalhesAlertaDesktop ?? undefined}
+                    onDeleteEvent={() => {
+                        setDetalhesAlertaDesktop(null);
+                        setTelaAtual('historico-alertas');
+                    }}
+                    onBack={() => setTelaAtual('historico-alertas')}
                     onNavigate={navegarDesktop}
                     onLogout={() => {
                         setUserName('');
