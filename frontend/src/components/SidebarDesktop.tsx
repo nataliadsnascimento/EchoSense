@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import logoIcon from '../assets/iconeBarra.png';
 
 import {
@@ -11,11 +11,15 @@ import {
     HelpCircle,
     Info,
     LogOut,
-    User, ChevronRight
+    User,
+    ChevronRight,
+    AlertTriangle,
+    X
 } from 'lucide-react';
 
 interface SidebarDesktopProps {
     activeTab?: string;
+    alertCount?: number;
     onNavigate?: (tab: string) => void;
     onNavigateToHome?: () => void;
     onNavigateToHistory?: () => void;
@@ -28,6 +32,7 @@ interface SidebarDesktopProps {
 
 export function SidebarDesktop({
     activeTab = 'inicio',
+    alertCount,
     onNavigate,
     onNavigateToHome,
     onNavigateToHistory,
@@ -37,8 +42,15 @@ export function SidebarDesktop({
     userName,
     userEmail
 }: SidebarDesktopProps) {
+    const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+    function handleConfirmLogout() {
+        setShowLogoutModal(false);
+        onLogout?.();
+    }
 
     return (
+        <>
         <aside className="w-[280px] lg:w-[300px] bg-[#111029] text-white min-h-screen self-stretch p-6 flex flex-col justify-between shrink-0 shadow-xl">
 
             <div>
@@ -92,6 +104,7 @@ export function SidebarDesktop({
 
                         {/* Histórico */}
                         <button
+                            type="button"
                             onClick={() => {
                                 onNavigateToHistory?.();
                                 onNavigate?.('historico');
@@ -108,6 +121,7 @@ export function SidebarDesktop({
 
                         {/* Detectar sons */}
                         <button
+                            type="button"
                             onClick={() => {
                                 onNavigateToDetect?.();
                                 onNavigate?.('detectar');
@@ -124,6 +138,7 @@ export function SidebarDesktop({
 
                         {/* Alertas */}
                         <button
+                            type="button"
                             onClick={() => {
                                 onNavigateToAlerts?.();
                                 onNavigate?.('alertas')}}
@@ -138,11 +153,12 @@ export function SidebarDesktop({
                                 Alertas
                             </div>
 
-                            <span className="bg-purple-600/50 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                                3
-                            </span>
+                            {typeof alertCount === 'number' && alertCount > 0 && (
+                                <span className="bg-purple-600/50 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                        {alertCount}
+                                </span>
+                            )}
                         </button>
-
                     </div>
                 </div>
 
@@ -157,6 +173,7 @@ export function SidebarDesktop({
 
                         {/* Configurações */}
                         <button
+                            type="button"
                             onClick={() => onNavigate?.('configuracoes')}
                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
                                 activeTab === 'configuracoes'
@@ -170,6 +187,7 @@ export function SidebarDesktop({
 
                         {/* Ajuda e suporte */}
                         <button
+                            type="button"
                             onClick={() => onNavigate?.('ajuda')}
                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
                                 activeTab === 'ajuda'
@@ -183,6 +201,7 @@ export function SidebarDesktop({
 
                         {/* Sobre o app */}
                         <button
+                            type="button"
                             onClick={() => onNavigate?.('sobre')}
                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
                                 activeTab === 'sobre'
@@ -232,15 +251,65 @@ export function SidebarDesktop({
                 </button>
                 {/* Sair da conta */}
                 <button
-                    onClick={onLogout}
+                    type="button"
+                    onClick={() => setShowLogoutModal(true)}
                     className="flex items-center gap-2 text-rose-400 hover:text-rose-300 text-xs font-bold px-2 py-1 transition-colors cursor-pointer"
                 >
                     <LogOut size={16} />
                     Sair da conta
                 </button>
-
             </div>
-
         </aside>
+
+        {showLogoutModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-md rounded-2xl border border-[#25213D] bg-[#161324] p-6 text-white shadow-2xl">
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#542431] bg-[#331820] text-[#FF7A88]">
+                                <AlertTriangle size={20} />
+                            </div>
+
+                            <div>
+                                <h3 className="text-base font-bold text-white">
+                                    Tem certeza que deseja sair?
+                                </h3>
+                                <p className="mt-0.5 text-xs text-[#B4AEC9]">
+                                    Você encerrará a sessão atual no EchoSense.
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setShowLogoutModal(false)}
+                            aria-label="Fechar modal"
+                            className="rounded-lg p-1 text-[#B4AEC9] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                        >
+                            <X size={18} />
+                        </button>
+                    </div>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowLogoutModal(false)}
+                            className="rounded-xl border border-[#2C2747] bg-[#1C1830] px-4 py-2.5 text-xs font-semibold text-[#E5E0F5] transition-colors hover:bg-[#25203E] cursor-pointer"
+                        >
+                            Cancelar
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleConfirmLogout}
+                            className="rounded-xl bg-[#DF1B24] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#c5161e] cursor-pointer"
+                        >
+                            Sair da conta
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
+    </>
     );
 }
