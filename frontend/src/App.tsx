@@ -18,6 +18,7 @@ import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
 import {AlertHistoryDesktop} from "./pages/desktop/AlertHistoryDesktop";
 import {AlertDetectedDesktop } from './pages/desktop/AlertDetectedDesktop';
 import {AlertDetailsDesktop} from "./pages/desktop/AlertDetailsDesktop";
+import {AboutDesktop} from "./pages/desktop/AboutDesktop";
 
 // === Importações do Mobile ===
 import { SplashScreen } from './pages/mobile/SplashScreen';
@@ -169,6 +170,10 @@ export function App() {
 
         else if (pagina === 'analise-avancada') {
             setTelaAtual('analise-avancada');
+        }
+
+        else if (pagina === 'sobre') {
+            setTelaAtual('sobre');
         }
     };
 
@@ -457,6 +462,22 @@ export function App() {
                     userEmail={userEmail}
                     onNavigate={navegarDesktop}
                     currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
+                />
+            );
+        }
+
+        if (telaAtual === 'sobre') {
+            return (
+                <AboutDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onNavigate={navegarDesktop}
                     onLogout={() => {
                         setUserName('');
                         setUserEmail('');
