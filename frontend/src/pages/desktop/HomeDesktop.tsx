@@ -9,10 +9,11 @@ import {
     Filter,
     ArrowUpRight,
     Activity,
-    Volume2,
-    Sliders,
+    AudioWaveform,
     Home as HomeIcon,
-    Menu
+    Menu,
+    Check,
+    X
 } from 'lucide-react';
 
 interface AlertItem {
@@ -31,7 +32,7 @@ interface HomeDesktopProps {
     deviceCount?: number;
     alerts?: AlertItem[];
     frequentSounds?: { name: string; percentage: number; color: string }[];
-    onNavigate?: (tab: string) => void; // <-- Adicionado aqui
+    onNavigate?: (tab: string) => void;
     onNavigateToHistory: () => void;
     onNavigateToDetect: () => void;
     onNavigateToAdvancedAnalysis: () => void;
@@ -41,7 +42,7 @@ interface HomeDesktopProps {
 export function HomeDesktop({
     userName,
     userEmail,
-    currentEnvironment = 'casa',
+    currentEnvironment = 'Casa',
     deviceCount = 3,
     alerts = [
         { id: '1', sound: 'Campainha', time: 'Hoje, 19:23', confidence: '98%', level: 'Alto', isNew: true },
@@ -55,7 +56,7 @@ export function HomeDesktop({
         { name: 'Choro de bebê', percentage: 30, color: 'bg-purple-400' },
         { name: 'Alarme', percentage: 15, color: 'bg-rose-500' },
     ],
-    onNavigate, // <-- Recebido aqui
+    onNavigate,
     onNavigateToHistory,
     onNavigateToDetect,
     onNavigateToAdvancedAnalysis,
@@ -63,6 +64,22 @@ export function HomeDesktop({
 }: HomeDesktopProps) {
     const firstName = userName.split(' ')[0];
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+    // Estado dinâmico para o ambiente atual e lista de ambientes disponíveis
+    const [activeEnvironment, setActiveEnvironment] = useState(currentEnvironment);
+    const [isEnvironmentModalOpen, setIsEnvironmentModalOpen] = useState(false);
+
+    const availableEnvironments = [
+        { name: 'Casa', devices: 3, status: 'Online' },
+        { name: 'Trabalho', devices: 5, status: 'Online' },
+        { name: 'Beco da fachada', devices: 2, status: 'Online' },
+        { name: 'Escritório', devices: 4, status: 'Online' }
+    ];
+
+    // Estados do detector integrados no painel
+    const [isDetecting, setIsDetecting] = useState(true);
+    const [sensitivityValue] = useState('Média');
+    const [minConfidence] = useState(88);
 
     return (
         <div className="flex h-screen bg-[#070614] text-white overflow-hidden font-sans relative">
@@ -72,7 +89,10 @@ export function HomeDesktop({
                         activeTab="inicio"
                         userName={userName}
                         userEmail={userEmail}
-                        onNavigate={onNavigate} // <-- Repassado para a SidebarDesktop
+                        onNavigate={(tab) => {
+                            setIsSidebarOpen(false);
+                            onNavigate?.(tab);
+                        }}
                         onNavigateToHistory={onNavigateToHistory}
                         onNavigateToDetect={onNavigateToDetect}
                         onLogout={onLogout}
@@ -81,6 +101,68 @@ export function HomeDesktop({
                         className="fixed inset-0 bg-black/50 z-[-1]"
                         onClick={() => setIsSidebarOpen(false)}
                     />
+                </div>
+            )}
+
+            {/* Modal para Trocar de Ambiente Dinamicamente */}
+            {isEnvironmentModalOpen && (
+                <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                    <div className="bg-[#111029] border border-white/10 w-full max-w-md rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in duration-200">
+                        <div className="flex justify-between items-center mb-6">
+                            <div>
+                                <h3 className="text-lg font-bold">Selecionar ambiente</h3>
+                                <p className="text-xs text-purple-300/60 mt-0.5">Escolha o local que deseja monitorar</p>
+                            </div>
+                            <button
+                                onClick={() => setIsEnvironmentModalOpen(false)}
+                                className="bg-white/5 hover:bg-white/10 p-2 rounded-xl text-purple-300 transition-colors cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="flex flex-col gap-3 mb-6">
+                            {availableEnvironments.map((env) => {
+                                const isSelected = env.name === activeEnvironment;
+                                return (
+                                    <div
+                                        key={env.name}
+                                        onClick={() => {
+                                            setActiveEnvironment(env.name);
+                                            setIsEnvironmentModalOpen(false);
+                                        }}
+                                        className={`flex items-center justify-between p-4 rounded-2xl border transition-all cursor-pointer ${
+                                            isSelected
+                                                ? 'bg-purple-600/20 border-purple-500/50 shadow-lg shadow-purple-600/10'
+                                                : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.05]'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className={`p-2.5 rounded-xl ${isSelected ? 'bg-purple-600 text-white' : 'bg-purple-600/20 text-purple-300'}`}>
+                                                <HomeIcon size={18} />
+                                            </div>
+                                            <div>
+                                                <h4 className="font-semibold text-sm">{env.name}</h4>
+                                                <span className="text-[11px] text-purple-300/60">{env.devices} dispositivos conectados</span>
+                                            </div>
+                                        </div>
+                                        {isSelected && (
+                                            <div className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center">
+                                                <Check size={14} />
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <button
+                            onClick={() => setIsEnvironmentModalOpen(false)}
+                            className="w-full bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs py-3 rounded-xl transition-colors cursor-pointer shadow-lg shadow-purple-600/30"
+                        >
+                            Confirmar
+                        </button>
+                    </div>
                 </div>
             )}
 
@@ -109,11 +191,15 @@ export function HomeDesktop({
                             <HomeIcon size={16} className="text-purple-400" />
                             <div>
                                 <span className="text-[10px] text-purple-300/60 block">Ambiente atual</span>
-                                <span className="font-semibold">{currentEnvironment}</span>
+                                <span className="font-semibold">{activeEnvironment}</span>
                             </div>
                         </div>
 
-                        <button className="bg-[#111029] border border-white/5 p-3 rounded-2xl text-purple-300 hover:text-white transition-colors relative cursor-pointer">
+                        <button
+                            onClick={() => onNavigate?.('alertas')}
+                            className="bg-[#111029] border border-white/5 p-3 rounded-2xl text-purple-300 hover:text-white transition-colors relative cursor-pointer"
+                            title="Ver alertas"
+                        >
                             <Bell size={18} />
                             <span className="absolute top-2 right-2 w-2 h-2 bg-purple-500 rounded-full"></span>
                         </button>
@@ -144,42 +230,64 @@ export function HomeDesktop({
                     </button>
                 </div>
 
-                {/* Grid Superior */}
+                {/* Grid Superior com Detector Integrado */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                     <div className="lg:col-span-2 bg-gradient-to-br from-[#111029] to-[#1c1a3a] p-6 rounded-3xl border border-white/5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-                        <div className="flex justify-between items-start mb-6">
+                        <div className="flex justify-between items-start mb-4">
                             <div>
-                                <h2 className="text-base font-bold">Monitoramento ativo</h2>
-                                <p className="text-xs text-purple-300/70">Executando o ambiente {currentEnvironment}</p>
+                                <h2 className="text-base font-bold">
+                                    {isDetecting ? 'Detecção ativa' : 'Detecção pausada'}
+                                </h2>
+                                <p className="text-xs text-purple-300/70">Executando o ambiente {activeEnvironment}</p>
                             </div>
-                            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                Ouvindo agora
+                            <span className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1.5 border ${
+                                isDetecting
+                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                    : 'bg-gray-500/10 text-gray-400 border-gray-500/20'
+                            }`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${isDetecting ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'}`}></span>
+                                {isDetecting ? 'Ouvindo agora' : 'Pausado'}
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 items-center gap-6 my-4">
-                            <div className="flex items-center justify-center relative">
-                                <div className="w-36 h-36 rounded-full border border-purple-500/20 flex items-center justify-center absolute animate-ping opacity-20"></div>
-                                <div className="w-28 h-28 rounded-full border border-purple-500/30 flex items-center justify-center absolute"></div>
-                                <div className="w-20 h-20 rounded-full bg-purple-600/20 flex items-center justify-center text-purple-400 shadow-inner">
-                                    <Volume2 size={32} />
+                        <div className="grid grid-cols-1 md:grid-cols-2 items-center gap-6 my-2">
+                            <div className="flex flex-col items-center justify-center relative py-2">
+                                <div className="relative w-40 h-40 flex items-center justify-center">
+                                    <div className={`absolute inset-0 rounded-full border-[5px] transition-all duration-700 ${
+                                        isDetecting ? 'border-purple-400/60 scale-100 animate-pulse' : 'border-white/5 scale-95'
+                                    }`}></div>
+                                    <div className={`absolute inset-3 rounded-full border-[8px] transition-all duration-500 ${
+                                        isDetecting ? 'border-purple-600/80' : 'border-white/10'
+                                    }`}></div>
+
+                                    <div className={`w-20 h-20 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 relative z-10 ${
+                                        isDetecting ? 'bg-purple-600 text-white shadow-purple-600/40' : 'bg-[#1a183b] text-purple-300/40'
+                                    }`}>
+                                        <AudioWaveform size={30} />
+                                    </div>
                                 </div>
                             </div>
 
-                            <div className="bg-[#0b0a1e]/60 p-4 rounded-2xl border border-white/5">
-                                <span className="text-[10px] font-bold text-purple-300/50 uppercase tracking-wider block mb-1">Som ambiente</span>
-                                <h3 className="text-sm font-bold text-white mb-2">Ouvindo o ambiente...</h3>
-                                <p className="text-[11px] text-purple-300/70 mb-4">A IA está analisando sons importantes em tempo real.</p>
+                            <div className="bg-[#16152e] border border-white/5 p-4 rounded-2xl">
+                                <h3 className="text-xs font-bold mb-3">Ajustes da detecção</h3>
 
-                                <div className="grid grid-cols-2 gap-2 text-xs">
-                                    <div className="bg-white/5 p-2.5 rounded-xl">
-                                        <span className="text-[10px] text-purple-300/60 block">Sensibilidade</span>
-                                        <span className="font-bold">Média</span>
+                                <div className="mb-3">
+                                    <div className="flex justify-between text-[11px] mb-1.5">
+                                        <span className="text-purple-200/80">Sensibilidade</span>
+                                        <span className="font-semibold text-white">{sensitivityValue}</span>
                                     </div>
-                                    <div className="bg-white/5 p-2.5 rounded-xl">
-                                        <span className="text-[10px] text-purple-300/60 block">Confiança mínima</span>
-                                        <span className="font-bold">70%</span>
+                                    <div className="w-full h-1.5 bg-white/10 rounded-lg overflow-hidden relative">
+                                        <div className="absolute top-0 left-0 h-full bg-purple-500" style={{ width: '65%' }}></div>
+                                    </div>
+                                </div>
+
+                                <div className="mb-2">
+                                    <div className="flex justify-between text-[11px] mb-1.5">
+                                        <span className="text-purple-200/80">Confiança mínima</span>
+                                        <span className="font-semibold text-white">{minConfidence}%</span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-white/10 rounded-lg overflow-hidden relative">
+                                        <div className="absolute top-0 left-0 h-full bg-purple-500" style={{ width: `${minConfidence}%` }}></div>
                                     </div>
                                 </div>
                             </div>
@@ -187,13 +295,20 @@ export function HomeDesktop({
 
                         <div className="flex gap-3 mt-4">
                             <button
-                                onClick={onNavigateToDetect}
-                                className="bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors cursor-pointer shadow-lg shadow-purple-600/30"
+                                onClick={() => setIsDetecting(!isDetecting)}
+                                className={`text-xs font-semibold px-4 py-2 rounded-xl transition-all cursor-pointer shadow-lg ${
+                                    isDetecting
+                                        ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20'
+                                        : 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-600/30'
+                                }`}
                             >
-                                Parar detecção
+                                {isDetecting ? 'Parar detecção' : 'Iniciar detecção'}
                             </button>
-                            <button className="bg-white/5 hover:bg-white/10 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors cursor-pointer border border-white/5 flex items-center gap-2">
-                                <Sliders size={14} /> Ajustar
+                            <button
+                                onClick={onNavigateToDetect}
+                                className="bg-white/5 hover:bg-white/10 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer border border-white/5 flex items-center gap-2"
+                            >
+                                Tela cheia <ArrowUpRight size={14} />
                             </button>
                         </div>
                     </div>
@@ -211,11 +326,14 @@ export function HomeDesktop({
                                     <HomeIcon size={20} />
                                 </div>
                                 <div>
-                                    <h4 className="font-bold text-sm">{currentEnvironment}</h4>
+                                    <h4 className="font-bold text-sm">{activeEnvironment}</h4>
                                     <span className="text-[11px] text-purple-300/60">{deviceCount} dispositivos conectados</span>
                                 </div>
                             </div>
-                            <button className="w-full flex justify-between items-center text-xs text-purple-300 hover:text-white pt-3 border-t border-white/5 transition-colors cursor-pointer">
+                            <button
+                                onClick={() => setIsEnvironmentModalOpen(true)}
+                                className="w-full flex justify-between items-center text-xs text-purple-300 hover:text-white pt-3 border-t border-white/5 transition-colors cursor-pointer"
+                            >
                                 <span>Trocar ambiente</span>
                                 <ChevronRight size={16} />
                             </button>
