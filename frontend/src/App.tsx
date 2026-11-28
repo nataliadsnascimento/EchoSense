@@ -12,6 +12,9 @@ import { SignupDesktop } from './pages/desktop/SignupDesktop';
 import { SelectEnvironmentDesktop } from './pages/desktop/SelectEnvironmentDesktop';
 import { CustomizeEnvironmentDesktop } from './pages/desktop/CustomizeEnvironmentDesktop';
 import { HomeDesktop } from './pages/desktop/HomeDesktop';
+import { AdvancedAnalysisDesktop } from './pages/desktop/AdvancedAnalysisDesktop';
+import { SoundDetectorDesktop } from './pages/desktop/SoundDetectorDesktop';
+import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
 import {DetectedSoundsDesktop} from "./pages/desktop/DetectedSoundsDesktop";
 
 // === Importações do Mobile ===
@@ -54,7 +57,6 @@ export function App() {
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 768);
-
         window.addEventListener('resize', handleResize);
 
         return () => window.removeEventListener('resize', handleResize);
@@ -66,7 +68,6 @@ export function App() {
     const [userName, setUserName] = useState('');
     const [userEmail, setUserEmail] = useState('');
 
-    // Alerta em tempo real
     const [alertaAtivo, setAlertaAtivo] = useState<{
         soundName: string;
         confidence: string;
@@ -74,12 +75,10 @@ export function App() {
         icon?: string;
     } | null>(null);
 
-    // Estados do menu e modal mobile
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    // Estados do ambiente desktop
-    const [ambienteEscolhido, setAmbienteEscolhido] = useState('');
+    const [ambienteEscolhido, setAmbienteEscolhido] = useState('Casa');
     const [nomeOutro, setNomeOutro] = useState('');
 
     useEffect(() => {
@@ -92,8 +91,19 @@ export function App() {
         }
     }, [telaAtual, isMobile]);
 
-    // Navegação utilizada pelo mobile
     const handleNavigation = (tab: string) => {
+        if (tab === 'inicio' || tab === 'home') {
+            setAlertaAtivo(null);
+            setTelaAtual('home');
+        }
+        if (tab === 'detectar' || tab === 'detectar-sons') {
+            setAlertaAtivo(null);
+            setTelaAtual('detectar-sons');
+        }
+        if (tab === 'historico' || tab === 'historico-alertas') {
+            setAlertaAtivo(null);
+            setTelaAtual('historico-alertas');
+        }
         if (tab === 'inicio' || tab === 'home') {
             setTelaAtual('home');
         }
@@ -107,12 +117,8 @@ export function App() {
         }
 
         if (tab === 'alertas' || tab === 'detected-sounds') {
-            setAlertaAtivo({
-                soundName: 'Campainha',
-                confidence: '88%',
-                time: '10:22:45',
-                icon: '🔔'
-            });
+            setAlertaAtivo(null);
+            setTelaAtual('alertas');
         }
     };
 
@@ -158,27 +164,47 @@ export function App() {
     const renderDesktop = () => {
         if (alertaAtivo) {
             return (
-                <div className="w-full h-screen bg-gray-950 flex items-center justify-center">
-                    <div className="w-[412px] h-[780px] rounded-[32px] overflow-hidden shadow-2xl border-4 border-gray-800">
-                        <AlertScreen
-                            soundName={alertaAtivo.soundName}
-                            confidence={alertaAtivo.confidence}
-                            time={alertaAtivo.time}
-                            icon={alertaAtivo.icon}
-                            onDismiss={() => setAlertaAtivo(null)}
-                            onViewDetails={() => {
-                                setDetalhesAlertaSelecionado({
-                                    title: alertaAtivo.soundName,
-                                    confidence: alertaAtivo.confidence,
-                                    dateOrTime: alertaAtivo.time
-                                });
-
-                                setAlertaAtivo(null);
-                                setTelaAtual('detected-sounds');
-                            }}
-                        />
-                    </div>
-                </div>
+                <AlertScreenDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    soundName={alertaAtivo.soundName}
+                    confidence={alertaAtivo.confidence}
+                    time={alertaAtivo.time}
+                    icon={alertaAtivo.icon}
+                    onDismiss={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('home');
+                    }}
+                    onViewDetails={() => {
+                        setDetalhesAlertaSelecionado({
+                            title: alertaAtivo.soundName,
+                            confidence: alertaAtivo.confidence,
+                            dateOrTime: alertaAtivo.time
+                        });
+                        setAlertaAtivo(null);
+                        setTelaAtual('historico-alertas');
+                    }}
+                    onNavigateToHome={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('home');
+                    }}
+                    onNavigateToHistory={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('historico-alertas');
+                    }}
+                    onNavigateToDetect={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('detected-sounds');
+                    }}
+                    onNavigateToAlerts={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('alertas');
+                    }}
+                    onLogout={() => {
+                        setAlertaAtivo(null);
+                        setTelaAtual('login');
+                    }}
+                />
             );
         }
 
@@ -216,7 +242,6 @@ export function App() {
             );
         }
 
-        // Cadastro
         if (telaAtual === 'cadastro') {
             return (
                 <SignupDesktop
@@ -236,24 +261,18 @@ export function App() {
             );
         }
 
-        // Seleção de ambiente
         if (telaAtual === 'select-env') {
             return (
                 <SelectEnvironmentDesktop
                     onNext={(ambiente, outroTexto) => {
-                        setAmbienteEscolhido(ambiente);
-
-                        if (outroTexto) {
-                            setNomeOutro(outroTexto);
-                        }
-
+                        setAmbienteEscolhido(outroTexto || ambiente);
+                        if (outroTexto) setNomeOutro(outroTexto);
                         setTelaAtual('customize-env');
                     }}
                 />
             );
         }
 
-        // Personalização de ambiente
         if (telaAtual === 'customize-env') {
             return (
                 <CustomizeEnvironmentDesktop
@@ -264,18 +283,80 @@ export function App() {
             );
         }
 
-        // Home Desktop
         if (telaAtual === 'home') {
             return (
                 <HomeDesktop
                     userName={userName}
                     userEmail={userEmail}
+                    currentEnvironment={ambienteEscolhido}
+                    onNavigate={handleNavigation}
+                    onNavigateToHistory={() => setTelaAtual('historico-alertas')}
+                    onNavigateToDetect={() => setTelaAtual('detected-sounds')}
+                    onNavigateToAdvancedAnalysis={() => setTelaAtual('analise-avancada')}
+                    onLogout={() => setTelaAtual('login')}
+                />
+            );
+        }
+
+        if (telaAtual === 'analise-avancada') {
+            return (
+                <AdvancedAnalysisDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={ambienteEscolhido}
+                    onNavigate={handleNavigation}
+                    onNavigateToHome={() => setTelaAtual('home')}
+                    onNavigateToHistory={() => setTelaAtual('historico-alertas')}
+                    onNavigateToDetect={() => setTelaAtual('detected-sounds')}
                     onNavigateToHistory={() =>
                         setTelaAtual('historico-alertas')
                     }
                     onNavigateToDetect={() =>
                         setTelaAtual('detectar-sons')
                     }
+                    onNavigate={navegarDesktop}
+                    onLogout={() => setTelaAtual('login')}
+                />
+            );
+        }
+
+
+        if (telaAtual === 'detectar-sons') {
+            return (
+                <SoundDetectorDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={ambienteEscolhido}
+                    onNavigate={navegarDesktop}
+                    onNavigateToHome={() => setTelaAtual('home')}
+                    onNavigateToHistory={() => setTelaAtual('historico-alertas')}
+                    onNavigateToDetect={() => setTelaAtual('detected-sounds')}
+                    onLogout={() => setTelaAtual('login')}
+                />
+            );
+        }
+
+        // Lista de sons detectados em tempo real (sua branch)
+        if (telaAtual === 'detected-sounds') {
+            return (
+                <DetectedSoundsDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    environmentName={nomeOutro || ambienteEscolhido}
+                    availableEnvironments={['Casa', 'Trabalho', 'Escritório']}
+                    onChangeEnvironment={(novoAmbiente) => {
+                        setAmbienteEscolhido(novoAmbiente);
+                        setNomeOutro('');
+                    }}
+                    onBack={() => setTelaAtual('home')}
+                    onSelectAlert={(alerta) => {
+                        setAlertaAtivo({
+                            soundName: alerta.name,
+                            confidence: alerta.confidence,
+                            time: alerta.timestamp,
+                            icon: getSoundIcon(alerta.name)
+                        });
+                    }}
                     onNavigate={navegarDesktop}
                     onLogout={() => setTelaAtual('login')}
                 />
@@ -348,7 +429,6 @@ export function App() {
             );
         }
 
-        // Histórico Desktop
         if (telaAtual === 'historico-alertas') {
             return (
                 <div className="w-full h-screen flex flex-col items-center justify-center bg-gray-900 text-white gap-4">
@@ -369,8 +449,7 @@ export function App() {
         return null;
     };
 
-    // === RENDERIZAÇÃO DO MOBILE ===
-
+    // === RENDERIZAÇÃO DO FLUXO MOBILE ===
     const renderMobile = () => {
         return (
             <main className="bg-gray-950 min-h-screen w-full flex items-center justify-center p-2">
@@ -389,7 +468,6 @@ export function App() {
                                     confidence: alertaAtivo.confidence,
                                     dateOrTime: alertaAtivo.time
                                 });
-
                                 setAlertaAtivo(null);
                                 setTelaAtual('detalhes-alerta');
                             }}
@@ -530,7 +608,6 @@ export function App() {
                                             confidence: conf,
                                             dateOrTime: hora
                                         });
-
                                         setTelaAtual('detalhes-alerta');
                                     }}
                                 />
@@ -544,6 +621,7 @@ export function App() {
                                 />
                             )}
 
+                            {/* Tela Principal (Home) */}
                             {telaAtual === 'home' && (
                                 <Home
                                     userName={userName}
@@ -559,6 +637,7 @@ export function App() {
                                 />
                             )}
 
+                            {/* Tela de Sons Detectados */}
                             {telaAtual === 'detected-sounds' && (
                                 <DetectedSounds
                                     onBack={() =>
@@ -598,6 +677,7 @@ export function App() {
                                 userName={userName}
                             />
 
+                            {/* Modal de Confirmação de Saída */}
                             <ConfirmModal
                                 isOpen={isModalOpen}
                                 title="Tem certeza que deseja sair?"

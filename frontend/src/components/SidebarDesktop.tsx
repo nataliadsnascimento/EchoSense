@@ -17,8 +17,10 @@ import {
 interface SidebarDesktopProps {
     activeTab?: string;
     onNavigate?: (tab: string) => void;
+    onNavigateToHome?: () => void;
     onNavigateToHistory?: () => void;
     onNavigateToDetect?: () => void;
+    onNavigateToAlerts?: () => void;
     onLogout?: () => void;
     userName: string;
     userEmail: string;
@@ -27,8 +29,10 @@ interface SidebarDesktopProps {
 export function SidebarDesktop({
     activeTab = 'inicio',
     onNavigate,
+    onNavigateToHome,
     onNavigateToHistory,
     onNavigateToDetect,
+    onNavigateToAlerts,
     onLogout,
     userName,
     userEmail
@@ -70,6 +74,45 @@ export function SidebarDesktop({
                     </span>
 
                     <div className="flex flex-col gap-1">
+                         <button
+                             onClick={() => { onNavigateToHome?.(); onNavigate?.('inicio'); }}
+                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-bold text-xs shadow-md transition-colors cursor-pointer ${
+                                 activeTab === 'inicio' ? 'bg-[#6C47FF] text-white' : 'text-purple-200/70 hover:bg-white/5 hover:text-white'
+                             }`}
+                         >
+                             <LayoutGrid size={18} />
+                             Início
+                         </button>
+                         <button
+                             onClick={() => { onNavigateToHistory?.(); onNavigate?.('historico'); }}
+                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
+                                  activeTab === 'historico' ? 'bg-[#6C47FF] text-white' : 'text-purple-200/70 hover:bg-white/5 hover:text-white'
+                             }`}
+                         >
+                             <History size={18} />
+                             Histórico
+                         </button>
+                         <button
+                             onClick={() => { onNavigateToDetect?.(); onNavigate?.('detectar'); }}
+                             className={`flex items-center gap-3 w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
+                                  activeTab === 'detectar' ? 'bg-[#6C47FF] text-white' : 'text-purple-200/70 hover:bg-white/5 hover:text-white'
+                             }`}
+                         >
+                             <Volume2 size={18} />
+                             Detectar sons
+                         </button>
+                         <button
+                             onClick={() => { onNavigateToAlerts?.(); onNavigate?.('alertas'); }}
+                             className={`flex items-center justify-between w-full px-4 py-3 rounded-2xl font-semibold text-xs transition-colors cursor-pointer ${
+                                  activeTab === 'alertas' ? 'bg-[#6C47FF] text-white' : 'text-purple-200/70 hover:bg-white/5 hover:text-white'
+                             }`}
+                         >
+                             <div className="flex items-center gap-3">
+                                  <Bell size={18} />
+                                  Alertas
+                             </div>
+                             <span className="bg-purple-600/50 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">3</span>
+                         </button>
 
                         {/* Início */}
                         <button
