@@ -358,8 +358,13 @@ export function App() {
                 <SettingsDesktop
                     userName={userName}
                     userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
                     onNavigate={navegarDesktop}
-                    onLogout={() => setTelaAtual('login')}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
                 />
             );
         }
@@ -388,7 +393,12 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     onNavigate={navegarDesktop}
-                    onLogout={() => setTelaAtual('login')}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
                 />
             );
         }
