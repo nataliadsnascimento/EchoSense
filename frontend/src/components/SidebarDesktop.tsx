@@ -11,7 +11,7 @@ import {
     HelpCircle,
     Info,
     LogOut,
-    User
+    User, ChevronRight
 } from 'lucide-react';
 
 interface SidebarDesktopProps {
@@ -202,26 +202,34 @@ export function SidebarDesktop({
             {/* ÁREA DO USUÁRIO */}
             <div className="flex flex-col gap-3 pt-4 border-t border-white/5">
 
-                <div className="bg-white/5 rounded-2xl p-3 flex items-center gap-3">
+                <button
+                    type="button"
+                    onClick={() => onNavigate?.('perfil')}
+                    title="Abrir meu perfil"
+                    className={`w-full rounded-2xl p-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer border ${
+                        activeTab === 'perfil'
+                            ? 'bg-[#6C47FF]/25 border-[#6C47FF]/60'
+                            : 'bg-white/5 border-transparent hover:bg-white/10 hover:border-white/10'
+                    }`}
+                >
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 shrink-0 rounded-xl bg-purple-600/30 text-purple-300 flex items-center justify-center font-bold">
+                            <User size={18} />
+                        </div>
 
-                    <div className="w-9 h-9 rounded-xl bg-purple-600/30 text-purple-300 flex items-center justify-center font-bold">
-                        <User size={18} />
+                        <div className="overflow-hidden">
+                            <strong className="text-xs text-white block truncate">
+                                {userName.trim() || 'Usuário'}
+                            </strong>
+
+                            <span className="text-[10px] text-purple-300/60 block truncate">
+                                {userEmail.trim() || 'email@exemplo.com'}
+                            </span>
+                        </div>
                     </div>
 
-                    <div className="overflow-hidden">
-
-                        <strong className="text-xs text-white block truncate">
-                            {userName}
-                        </strong>
-
-                        <span className="text-[10px] text-purple-300/60 block truncate">
-                            {userEmail}
-                        </span>
-
-                    </div>
-
-                </div>
-
+                    <ChevronRight size={16} className="shrink-0 text-purple-300/60" />
+                </button>
                 {/* Sair da conta */}
                 <button
                     onClick={onLogout}

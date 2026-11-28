@@ -144,6 +144,10 @@ export function App() {
             setTelaAtual('historico-alertas');
         }
 
+        else if (pagina === 'alertas') {
+            setTelaAtual('historico-alertas');
+        }
+
         else if (pagina === 'detectar' || pagina === 'detectar-sons' || pagina === 'detected-sounds') {
             setTelaAtual('detected-sounds');
         }
@@ -366,8 +370,13 @@ export function App() {
                 <UserProfileDesktop
                     userName={userName}
                     userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
                     onNavigate={navegarDesktop}
-                    onLogout={() => setTelaAtual('login')}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
                 />
             );
         }
