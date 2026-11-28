@@ -15,7 +15,7 @@ import { HomeDesktop } from './pages/desktop/HomeDesktop';
 import { AdvancedAnalysisDesktop } from './pages/desktop/AdvancedAnalysisDesktop';
 import { SoundDetectorDesktop } from './pages/desktop/SoundDetectorDesktop';
 import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
-import {DetectedSoundsDesktop} from "./pages/desktop/DetectedSoundsDesktop";
+import {AlertHistoryDesktop} from "./pages/desktop/AlertHistoryDesktop";
 
 // === Importações do Mobile ===
 import { SplashScreen } from './pages/mobile/SplashScreen';
@@ -96,27 +96,15 @@ export function App() {
             setAlertaAtivo(null);
             setTelaAtual('home');
         }
-        if (tab === 'detectar' || tab === 'detectar-sons') {
+        else if (tab === 'detectar' || tab === 'detectar-sons') {
             setAlertaAtivo(null);
             setTelaAtual('detectar-sons');
         }
-        if (tab === 'historico' || tab === 'historico-alertas') {
+        else if (tab === 'historico' || tab === 'historico-alertas') {
             setAlertaAtivo(null);
             setTelaAtual('historico-alertas');
         }
-        if (tab === 'inicio' || tab === 'home') {
-            setTelaAtual('home');
-        }
-
-        if (tab === 'detectar' || tab === 'detectar-sons') {
-            setTelaAtual('detectar-sons');
-        }
-
-        if (tab === 'historico' || tab === 'historico-alertas') {
-            setTelaAtual('historico-alertas');
-        }
-
-        if (tab === 'alertas' || tab === 'detected-sounds') {
+        else if (tab === 'alertas' || tab === 'detected-sounds') {
             setAlertaAtivo(null);
             setTelaAtual('alertas');
         }
@@ -134,28 +122,34 @@ export function App() {
     // === NAVEGAÇÃO DESKTOP ===
 
     const navegarDesktop = (pagina: string) => {
+        setAlertaAtivo(null);
+
         if (pagina === 'inicio' || pagina === 'home') {
             setTelaAtual('home');
         }
 
-        if (pagina === 'configuracoes') {
+        else if (pagina === 'configuracoes') {
             setTelaAtual('configuracoes');
         }
 
-        if (pagina === 'perfil') {
+        else if (pagina === 'perfil') {
             setTelaAtual('perfil');
         }
 
-        if (pagina === 'sincronizacao-offline') {
+        else if (pagina === 'sincronizacao-offline') {
             setTelaAtual('sincronizacao-offline');
         }
 
-        if (pagina === 'historico') {
+        else if (pagina === 'historico' || pagina === 'historico-alertas'){
             setTelaAtual('historico-alertas');
         }
 
-        if (pagina === 'detectar' || pagina === 'detectar-sons' || pagina === 'detected-sounds') {
+        else if (pagina === 'detectar' || pagina === 'detectar-sons' || pagina === 'detected-sounds') {
             setTelaAtual('detected-sounds');
+        }
+
+        else if (pagina === 'analise-avancada') {
+            setTelaAtual('analise-avancada');
         }
     };
 
@@ -289,7 +283,7 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteEscolhido}
-                    onNavigate={handleNavigation}
+                    onNavigate={navegarDesktop}
                     onNavigateToHistory={() => setTelaAtual('historico-alertas')}
                     onNavigateToDetect={() => setTelaAtual('detected-sounds')}
                     onNavigateToAdvancedAnalysis={() => setTelaAtual('analise-avancada')}
@@ -304,29 +298,21 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteEscolhido}
-                    onNavigate={handleNavigation}
                     onNavigateToHome={() => setTelaAtual('home')}
                     onNavigateToHistory={() => setTelaAtual('historico-alertas')}
                     onNavigateToDetect={() => setTelaAtual('detected-sounds')}
-                    onNavigateToHistory={() =>
-                        setTelaAtual('historico-alertas')
-                    }
-                    onNavigateToDetect={() =>
-                        setTelaAtual('detectar-sons')
-                    }
                     onNavigate={navegarDesktop}
                     onLogout={() => setTelaAtual('login')}
                 />
             );
         }
 
-
-        if (telaAtual === 'detectar-sons') {
+        if (telaAtual === 'historico-alertas') {
             return (
-                <SoundDetectorDesktop
+                <AlertHistoryDesktop
                     userName={userName}
                     userEmail={userEmail}
-                    currentEnvironment={ambienteEscolhido}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
                     onNavigate={navegarDesktop}
                     onNavigateToHome={() => setTelaAtual('home')}
                     onNavigateToHistory={() => setTelaAtual('historico-alertas')}
@@ -336,10 +322,9 @@ export function App() {
             );
         }
 
-        // Lista de sons detectados em tempo real (sua branch)
-        if (telaAtual === 'detected-sounds') {
+        if (telaAtual === 'detected-sounds' || telaAtual === 'detectar-sons') {
             return (
-                <DetectedSoundsDesktop
+                <SoundDetectorDesktop
                     userName={userName}
                     userEmail={userEmail}
                     environmentName={nomeOutro || ambienteEscolhido}
@@ -396,53 +381,6 @@ export function App() {
                     onNavigate={navegarDesktop}
                     onLogout={() => setTelaAtual('login')}
                 />
-            );
-        }
-
-        // Sons Detectados Desktop
-        if (
-            telaAtual === 'detected-sounds' ||
-            telaAtual === 'detectar-sons'
-        ) {
-            return (
-                <DetectedSoundsDesktop
-                    userName={userName}
-                    userEmail={userEmail}
-                    environmentName={nomeOutro || ambienteEscolhido}
-                    availableEnvironments={['Casa', 'Trabalho', 'Escritório']}
-                    onChangeEnvironment={(novoAmbiente) => {
-                        setAmbienteEscolhido(novoAmbiente);
-                        setNomeOutro('');
-                    }}
-                    onBack={() => setTelaAtual('home')}
-                    onSelectAlert={(alerta) => {
-                        setAlertaAtivo({
-                            soundName: alerta.name,
-                            confidence: alerta.confidence,
-                            time: alerta.timestamp,
-                            icon: getSoundIcon(alerta.name)
-                        });
-                    }}
-                    onNavigate={navegarDesktop}
-                    onLogout={() => setTelaAtual('login')}
-                />
-            );
-        }
-
-        if (telaAtual === 'historico-alertas') {
-            return (
-                <div className="w-full h-screen flex flex-col items-center justify-center bg-gray-900 text-white gap-4">
-                    <h1 className="text-2xl font-bold">
-                        Histórico de Alertas (Desktop)
-                    </h1>
-
-                    <button
-                        onClick={() => setTelaAtual('home')}
-                        className="px-4 py-2 bg-purple-600 rounded-lg font-semibold hover:bg-purple-700 transition cursor-pointer"
-                    >
-                        Voltar ao Início
-                    </button>
-                </div>
             );
         }
 

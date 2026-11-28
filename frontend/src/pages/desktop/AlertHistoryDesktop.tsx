@@ -3,12 +3,15 @@ import {
     AlertTriangle,
     Baby,
     Bell,
-    Check, // [ALTERADO]
+    Calendar,
+    Check,
     ChevronDown,
     ChevronRight,
     DoorClosed,
     Dog,
+    Filter,
     House,
+    RotateCcw,
     Search,
     UserRound,
     Volume2
@@ -24,13 +27,13 @@ export interface DetectedSoundItem {
     environment?: string;
 }
 
-interface DetectedSoundsDesktopProps {
+interface AlertHistoryDesktopProps {
     detections?: DetectedSoundItem[];
     userName?: string;
     userEmail?: string;
     environmentName?: string;
-    availableEnvironments?: string[]; // [ALTERADO] Lista dinâmica de ambientes disponíveis
-    onChangeEnvironment?: (environment: string) => void; // [ALTERADO] Callback para atualizar o ambiente no App.tsx
+    availableEnvironments?: string[];
+    onChangeEnvironment?: (environment: string) => void;
     onBack?: () => void;
     onSelectAlert?: (item: DetectedSoundItem) => void;
     onOpenFilter?: () => void;
@@ -99,28 +102,105 @@ function getLevelBadgeClass(level: string) {
     }
 }
 
-export function DetectedSoundsDesktop({
+type PeriodOption = 'todos' | 'hoje' | 'ontem' | '7dias' | 'data';
+
+function parseItemDate(timestamp: string): Date | null {
+    const clean = timestamp.trim().toLowerCase();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if (clean.startsWith('hoje')) {
+        return startOfToday;
+    }
+
+    if (clean.startsWith('ontem')) {
+        const yesterday = new Date(startOfToday);
+        yesterday.setDate(yesterday.getDate() - 1);
+        return yesterday;
+    }
+
+    // Formato DD/MM/AAAA
+    const brMatch = clean.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (brMatch) {
+        const day = Number(brMatch[1]);
+        const month = Number(brMatch[2]) - 1;
+        const year = Number(brMatch[3]);
+        return new Date(year, month, day);
+    }
+
+    // Formato ISO AAAA-MM-DD
+    const isoMatch = clean.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        const year = Number(isoMatch[1]);
+        const month = Number(isoMatch[2]) - 1;
+        const day = Number(isoMatch[3]);
+        return new Date(year, month, day);
+    }
+
+    const parsed = new Date(timestamp);
+    if (!Number.isNaN(parsed.getTime())) {
+        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    }
+
+    return null;
+}
+
+function matchesPeriodFilter(
+    timestamp: string,
+    period: PeriodOption,
+    specificDate: string
+): boolean {
+    if (period === 'todos') return true;
+
+    const itemDate = parseItemDate(timestamp);
+    if (!itemDate) return false;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round(
+        (startOfToday.getTime() - itemDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    if (period === 'hoje') return diffDays === 0;
+    if (period === 'ontem') return diffDays === 1;
+    if (period === '7dias') return diffDays >= 0 && diffDays <= 7;
+
+    if (period === 'data') {
+        if (!specificDate) return true;
+        const [y, m, d] = specificDate.split('-').map(Number);
+        if (!y || !m || !d) return true;
+        const target = new Date(y, m - 1, d);
+        return itemDate.getTime() === target.getTime();
+    }
+
+    return true;
+}
+
+export function AlertHistoryDesktop({
                                           detections = [],
                                           userName = '',
                                           userEmail = '',
                                           environmentName = '',
-                                          availableEnvironments = [], // [ALTERADO]
-                                          onChangeEnvironment, // [ALTERADO]
+                                          availableEnvironments = [],
+                                          onChangeEnvironment,
                                           onSelectAlert,
                                           onOpenFilter,
                                           onNavigate,
                                           onLogout
-                                      }: DetectedSoundsDesktopProps) {
+                                      }: AlertHistoryDesktopProps) {
     const items = detections;
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedLevel, setSelectedLevel] = useState<string>('Todos');
-    const [isEnvMenuOpen, setIsEnvMenuOpen] = useState(false); // [ALTERADO]
-    const [localEnvironment, setLocalEnvironment] = useState(''); // [ALTERADO]
+    const [selectedPeriod, setSelectedPeriod] = useState<PeriodOption>('todos');
+    const [specificDate, setSpecificDate] = useState<string>('');
+    const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
+    const [isEnvMenuOpen, setIsEnvMenuOpen] = useState(false);
+    const [localEnvironment, setLocalEnvironment] = useState('');
 
-    const currentEnvironment = environmentName || localEnvironment; // [ALTERADO]
+    const currentEnvironment = environmentName || localEnvironment;
 
-    const environmentOptions = useMemo(() => { // [ALTERADO]
+    const environmentOptions = useMemo(() => {
         const list = [...availableEnvironments];
         if (currentEnvironment && !list.includes(currentEnvironment)) {
             list.unshift(currentEnvironment);
@@ -129,11 +209,23 @@ export function DetectedSoundsDesktop({
     }, [availableEnvironments, currentEnvironment]);
 
     const availableLevels = useMemo(() => {
-        const dynamicLevels = Array.from(
-            new Set(items.map((item) => item.level).filter(Boolean))
-        );
-        return ['Todos', ...dynamicLevels];
+        const baseLevels = ['Crítico', 'Alto', 'Médio', 'Baixo'];
+        const dynamicLevels = items
+            .map((item) => item.level)
+            .filter(
+                (lvl) =>
+                    Boolean(lvl) &&
+                    !baseLevels.some((b) => b.toLowerCase() === lvl.toLowerCase())
+            );
+        return ['Todos', ...baseLevels, ...Array.from(new Set(dynamicLevels))];
     }, [items]);
+
+    const activeFiltersCount = useMemo(() => {
+        let count = 0;
+        if (selectedLevel !== 'Todos') count += 1;
+        if (selectedPeriod !== 'todos') count += 1;
+        return count;
+    }, [selectedLevel, selectedPeriod]);
 
     const filteredDetections = useMemo(() => {
         return items.filter((item) => {
@@ -143,10 +235,14 @@ export function DetectedSoundsDesktop({
             const matchesLevel =
                 selectedLevel === 'Todos' ||
                 item.level.toLowerCase() === selectedLevel.toLowerCase();
-
-            return matchesSearch && matchesLevel;
+            const matchesPeriod = matchesPeriodFilter(
+                item.timestamp,
+                selectedPeriod,
+                specificDate
+            );
+            return matchesSearch && matchesLevel && matchesPeriod;
         });
-    }, [items, searchTerm, selectedLevel]);
+    }, [items, searchTerm, selectedLevel, selectedPeriod, specificDate]);
 
     const averageConfidence = useMemo(() => {
         if (items.length === 0) return '0%';
@@ -164,17 +260,18 @@ export function DetectedSoundsDesktop({
     }, [items]);
 
     function handleFilterClick() {
-        if (onOpenFilter) {
-            onOpenFilter();
-            return;
-        }
-
-        const nextIndex =
-            (availableLevels.indexOf(selectedLevel) + 1) % availableLevels.length;
-        setSelectedLevel(availableLevels[nextIndex]);
+        onOpenFilter?.();
+        setIsFilterOpen((prev) => !prev);
     }
 
-    function handleSelectEnvironment(env: string) { // [ALTERADO]
+    function handleClearFilters() {
+        setSearchTerm('');
+        setSelectedLevel('Todos');
+        setSelectedPeriod('todos');
+        setSpecificDate('');
+    }
+
+    function handleSelectEnvironment(env: string) {
         setLocalEnvironment(env);
         onChangeEnvironment?.(env);
         setIsEnvMenuOpen(false);
@@ -188,16 +285,16 @@ export function DetectedSoundsDesktop({
                 <header className="flex min-h-[88px] flex-wrap items-center justify-between gap-4 border-b border-[#25213D] bg-[#161324] px-8 py-4 lg:px-10">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight text-white">
-                            Sons detectados
+                            Histórico de alertas
                         </h1>
                         <p className="mt-0.5 text-xs text-[#9A94B2]">
-                            Em tempo real
+                            Registro de eventos detectados
                         </p>
                     </div>
 
                     <div className="flex items-center gap-3">
                         {/* AMBIENTE ATUAL DINÂMICO */}
-                        <div className="relative"> {/* [ALTERADO] */}
+                        <div className="relative">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -254,7 +351,7 @@ export function DetectedSoundsDesktop({
                                     })}
                                 </div>
                             )}
-                        </div> {/* [ALTERADO] */}
+                        </div>
 
                         {/* NOTIFICAÇÕES */}
                         <button
@@ -300,7 +397,7 @@ export function DetectedSoundsDesktop({
                             </p>
                             <p className="mt-2 text-2xl font-bold text-white">
                                 {items.length}{' '}
-                                {items.length === 1 ? 'som' : 'sons'}
+                                {items.length === 1 ? 'alerta' : 'alertas'}
                             </p>
                         </div>
 
@@ -318,18 +415,18 @@ export function DetectedSoundsDesktop({
                                 Ambiente
                             </p>
                             <p className="mt-2 text-2xl font-bold text-white">
-                                {currentEnvironment || '-'} {/* [ALTERADO] */}
+                                {currentEnvironment || '-'}
                             </p>
                         </div>
                     </div>
 
-                    {/* CARD DE DETECÇÕES RECENTES */}
+                    {/* CARD DE HISTÓRICO DE ALERTAS */}
                     <section className="flex flex-1 flex-col rounded-2xl border border-[#25213D] bg-[#161324] p-6">
                         {/* TOPO DO CARD */}
                         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <h2 className="text-base font-bold text-white">
-                                    Detecções recentes
+                                    Histórico de alertas
                                 </h2>
                                 <p className="mt-0.5 text-xs text-[#9A94B2]">
                                     {items.length > 0
@@ -356,20 +453,143 @@ export function DetectedSoundsDesktop({
                                     />
                                 </div>
 
-                                <button
-                                    type="button"
-                                    onClick={handleFilterClick}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#2C2747] bg-[#1C1830] px-3.5 text-xs font-semibold text-white transition hover:bg-[#25203E] cursor-pointer"
-                                >
-                                    <span>Filtrar</span>
-                                    {selectedLevel !== 'Todos' && (
-                                        <span className="rounded-md bg-[#2B2247] px-1.5 py-0.5 text-[10px] text-[#B79CFF]">
-                                            {selectedLevel}
-                                        </span>
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={handleFilterClick}
+                                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition cursor-pointer ${
+                                            isFilterOpen || activeFiltersCount > 0
+                                                ? 'border-[#7A5AF8] bg-[#241E3B] text-white'
+                                                : 'border-[#2C2747] bg-[#1C1830] text-white hover:bg-[#25203E]'
+                                        }`}
+                                    >
+                                        <Filter size={13} className="text-[#B79CFF]" />
+                                        <span>Filtrar</span>
+                                        {activeFiltersCount > 0 && (
+                                            <span className="rounded-md bg-[#6C47FF] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                                {activeFiltersCount}
+                                            </span>
+                                        )}
+                                        <ChevronDown
+                                            size={13}
+                                            className={`text-[#9A94B2] transition-transform ${
+                                                isFilterOpen ? 'rotate-180' : ''
+                                            }`}
+                                        />
+                                    </button>
+
+                                    {isFilterOpen && (
+                                        <div className="absolute right-0 z-20 mt-2 w-80 rounded-2xl border border-[#2C2747] bg-[#1C1830] p-4 shadow-2xl">
+                                            <div className="mb-4">
+                                                <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-[#9A94B2]">
+                                                    Nível de alerta
+                                                </span>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {availableLevels.map((lvl) => {
+                                                        const active =
+                                                            selectedLevel.toLowerCase() ===
+                                                            lvl.toLowerCase();
+                                                        return (
+                                                            <button
+                                                                key={lvl}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setSelectedLevel(lvl)
+                                                                }
+                                                                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                                                                    active
+                                                                        ? 'bg-[#6C47FF] text-white'
+                                                                        : 'bg-[#110E1C] text-[#C8C2DC] hover:bg-[#25203E] hover:text-white'
+                                                                }`}
+                                                            >
+                                                                {lvl}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+
+                                            <div className="mb-4">
+                                                <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-[#9A94B2]">
+                                                    Período / Data
+                                                </span>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {[
+                                                        { id: 'todos', label: 'Todos' },
+                                                        { id: 'hoje', label: 'Hoje' },
+                                                        { id: 'ontem', label: 'Ontem' },
+                                                        { id: '7dias', label: 'Últimos 7 dias' },
+                                                        { id: 'data', label: 'Data específica' }
+                                                    ].map((opt) => {
+                                                        const active =
+                                                            selectedPeriod === opt.id;
+                                                        return (
+                                                            <button
+                                                                key={opt.id}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setSelectedPeriod(
+                                                                        opt.id as PeriodOption
+                                                                    )
+                                                                }
+                                                                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                                                                    active
+                                                                        ? 'bg-[#6C47FF] text-white'
+                                                                        : 'bg-[#110E1C] text-[#C8C2DC] hover:bg-[#25203E] hover:text-white'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+
+                                                {selectedPeriod === 'data' && (
+                                                    <div className="relative mt-2.5">
+                                                        <Calendar
+                                                            size={14}
+                                                            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9A94B2]"
+                                                        />
+                                                        <input
+                                                            type="date"
+                                                            value={specificDate}
+                                                            onChange={(e) =>
+                                                                setSpecificDate(
+                                                                    e.target.value
+                                                                )
+                                                            }
+                                                            className="h-9 w-full rounded-xl border border-[#2C2747] bg-[#110E1C] pl-9 pr-3 text-xs text-white outline-none focus:border-[#7A5AF8] [color-scheme:dark]"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center justify-between border-t border-[#2C2747] pt-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleClearFilters}
+                                                    disabled={
+                                                        activeFiltersCount === 0 &&
+                                                        !searchTerm
+                                                    }
+                                                    className="inline-flex items-center gap-1 text-xs text-[#9A94B2] transition hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-default"
+                                                >
+                                                    <RotateCcw size={12} />
+                                                    <span>Limpar filtros</span>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsFilterOpen(false)}
+                                                    className="rounded-lg bg-[#2B2247] px-3 py-1.5 text-xs font-semibold text-[#B79CFF] transition hover:bg-[#352A57] cursor-pointer"
+                                                >
+                                                    Concluir
+                                                </button>
+                                            </div>
+                                        </div>
                                     )}
-                                </button>
+                                </div>
                             </div>
-                        </div>
 
                         {/* TABELA / LISTA */}
                         <div className="flex-1 overflow-x-auto rounded-xl border border-[#25213D]">
@@ -447,8 +667,8 @@ export function DetectedSoundsDesktop({
                                             className="px-4 py-12 text-center text-xs text-[#9A94B2]"
                                         >
                                             {items.length === 0
-                                                ? 'Nenhum som detectado até o momento. Os sons identificados pela IA aparecerão aqui em tempo real.'
-                                                : 'Nenhum som encontrado para o filtro atual.'}
+                                                ? 'Nenhum alerta registrado até o momento. Os sons identificados pela IA aparecerão aqui em tempo real.'
+                                                : 'Nenhum alerta registrado para o filtro atual.'}
                                         </td>
                                     </tr>
                                 )}
@@ -461,7 +681,7 @@ export function DetectedSoundsDesktop({
 
             {/* BARRA LATERAL */}
             <SidebarDesktop
-                activeTab="detectar"
+                activeTab="historico"
                 userName={userName}
                 userEmail={userEmail}
                 onNavigate={onNavigate}
