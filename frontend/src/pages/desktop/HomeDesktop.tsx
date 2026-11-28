@@ -62,7 +62,7 @@ export function HomeDesktop({
                                 onNavigateToAdvancedAnalysis,
                                 onLogout
                             }: HomeDesktopProps) {
-    const firstName = userName.split(' ')[0];
+    const firstName = (userName.trim() || 'Usuário').split(' ')[0];
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
     // Estado dinâmico para o ambiente atual e lista de ambientes disponíveis
@@ -204,12 +204,18 @@ export function HomeDesktop({
                             <span className="absolute top-2 right-2 w-2 h-2 bg-purple-500 rounded-full"></span>
                         </button>
 
-                        <div className="bg-[#111029] border border-white/5 px-3 py-1.5 rounded-2xl flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => onNavigate?.('perfil')}
+                            title="Abrir meu perfil"
+                            className="bg-[#111029] hover:bg-[#191738] border border-white/5 px-3 py-1.5 rounded-2xl flex items-center gap-3 transition-colors cursor-pointer"
+                        >
                             <div className="w-8 h-8 rounded-xl bg-purple-600/30 text-purple-300 flex items-center justify-center font-bold text-xs">
                                 {firstName.charAt(0)}
                             </div>
                             <span className="text-xs font-semibold pr-2">{firstName}</span>
-                        </div>
+                        </button>
+
                     </div>
                 </header>
 
@@ -346,13 +352,20 @@ export function HomeDesktop({
                                 </div>
                                 <span className="text-[10px] text-purple-300/50">Hoje, 10:24</span>
                             </div>
+
                             <div>
                                 <h4 className="font-bold text-sm mb-1">Tudo sincronizado</h4>
                                 <p className="text-[11px] text-purple-300/60">Os eventos estão salvos com segurança.</p>
                             </div>
-                            <button className="flex items-center gap-2 text-xs text-purple-400 hover:text-purple-300 font-semibold mt-4 transition-colors cursor-pointer">
+
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('sincronizacao-offline')}
+                                className="flex items-center gap-2 text-xs text-purple-400 hover:text-purple-300 font-semibold mt-4 transition-colors cursor-pointer"
+                            >
                                 <RefreshCw size={14} /> Sincronizar agora
                             </button>
+
                         </div>
                     </div>
                 </div>
