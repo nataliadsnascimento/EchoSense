@@ -241,7 +241,7 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteEscolhido}
-                    onNavigate={handleNavigation}
+                    onNavigate={handleNavigation} // Adicionado aqui para conectar o SoundDetectorDesktop
                     onNavigateToHome={() => setTelaAtual('home')}
                     onNavigateToHistory={() => setTelaAtual('historico-alertas')}
                     onNavigateToDetect={() => setTelaAtual('detected-sounds')}

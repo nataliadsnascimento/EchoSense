@@ -10,6 +10,7 @@ interface SoundDetectorDesktopProps {
     userName: string;
     userEmail: string;
     currentEnvironment?: string;
+    onNavigate?: (tab: string) => void;
     onNavigateToHome: () => void;
     onNavigateToHistory: () => void;
     onNavigateToDetect?: () => void;
@@ -20,6 +21,7 @@ export function SoundDetectorDesktop({
     userName,
     userEmail,
     currentEnvironment = 'Casa',
+    onNavigate,
     onNavigateToHome,
     onNavigateToHistory,
     onNavigateToDetect,
@@ -39,6 +41,10 @@ export function SoundDetectorDesktop({
                         activeTab="detectar"
                         userName={userName}
                         userEmail={userEmail}
+                        onNavigate={(tab) => {
+                            setIsSidebarOpen(false);
+                            onNavigate?.(tab);
+                        }}
                         onNavigateToHome={onNavigateToHome}
                         onNavigateToHistory={onNavigateToHistory}
                         onNavigateToDetect={() => setIsSidebarOpen(false)}
