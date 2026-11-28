@@ -19,6 +19,7 @@ import {AlertHistoryDesktop} from "./pages/desktop/AlertHistoryDesktop";
 import {AlertDetectedDesktop } from './pages/desktop/AlertDetectedDesktop';
 import {AlertDetailsDesktop} from "./pages/desktop/AlertDetailsDesktop";
 import {AboutDesktop} from "./pages/desktop/AboutDesktop";
+import {HelpSupportDesktop} from "./pages/desktop/HelpSupportDesktop";
 
 // === Importações do Mobile ===
 import { SplashScreen } from './pages/mobile/SplashScreen';
@@ -174,6 +175,10 @@ export function App() {
 
         else if (pagina === 'sobre') {
             setTelaAtual('sobre');
+        }
+
+        else if (pagina === 'ajuda') {
+            setTelaAtual('ajuda');
         }
     };
 
@@ -474,6 +479,22 @@ export function App() {
         if (telaAtual === 'sobre') {
             return (
                 <AboutDesktop
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={nomeOutro || ambienteEscolhido}
+                    onNavigate={navegarDesktop}
+                    onLogout={() => {
+                        setUserName('');
+                        setUserEmail('');
+                        setTelaAtual('login');
+                    }}
+                />
+            );
+        }
+
+        if (telaAtual === 'ajuda') {
+            return (
+                <HelpSupportDesktop
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={nomeOutro || ambienteEscolhido}
