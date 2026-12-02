@@ -28,6 +28,9 @@ public class Ambiente {
     @Column(name = "tipo_ambiente", nullable = false)
     private String tipoAmbiente;
 
+    @Column(name = "sons_monitorados", columnDefinition = "TEXT")
+    private String sonsMonitorados;
+
     @ManyToOne
     @JoinColumn(name = "id_usuario", nullable = false)
     @JsonIgnore
