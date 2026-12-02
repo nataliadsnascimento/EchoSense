@@ -1,13 +1,18 @@
 import { useState, useEffect } from 'react';
+
 import { useMonitoramentoAudio } from './hooks/useMonitoramentoAudio.js';
+import { usePersistenciaSons } from './hooks/usePersistenciaSons';
 
 import {
     encerrarSessao,
     obterUsuario,
-    obterNomeCompleto
+    obterNomeCompleto,
+    obterToken
 } from './services/autenticacao';
 
-// === Importações do Desktop ===
+import { excluirEvento } from './services/eventosSonoros';
+
+// === Desktop ===
 
 import { SettingsDesktop } from './pages/desktop/SettingsDesktop';
 import { UserProfileDesktop } from './pages/desktop/UserProfileDesktop';
@@ -28,7 +33,7 @@ import { AlertDetailsDesktop } from './pages/desktop/AlertDetailsDesktop';
 import { AboutDesktop } from './pages/desktop/AboutDesktop';
 import { HelpSupportDesktop } from './pages/desktop/HelpSupportDesktop';
 
-// === Importações do Mobile ===
+// === Mobile ===
 
 import { SplashScreen } from './pages/mobile/SplashScreen';
 import { Onboarding1 } from './pages/mobile/Onboarding1';
@@ -52,58 +57,86 @@ import { AlertDetails } from './components/AlertDetails';
 import { Sidebar } from './components/Sidebar';
 import { ConfirmModal } from './components/ConfirmModal';
 
-// === Ícones dos sons ===
+// === Funções auxiliares ===
 
 function getSoundIcon(soundName: string) {
 
     const name = soundName.toLowerCase();
 
-    if (
-        name.includes('campainha') ||
-        name.includes('doorbell')
-    ) return '🔔';
+    if (name.includes('campainha') || name.includes('doorbell'))
+        return '🔔';
 
-    if (
-        name.includes('bebê') ||
-        name.includes('choro') ||
-        name.includes('baby') ||
-        name.includes('crying')
-    ) return '👶';
+    if (name.includes('bebê') || name.includes('choro') ||
+        name.includes('baby') || name.includes('crying'))
+        return '👶';
 
-    if (
-        name.includes('incêndio') ||
-        name.includes('fogo') ||
-        name.includes('alarme') ||
-        name.includes('alarm') ||
-        name.includes('siren')
-    ) return '🚨';
+    if (name.includes('incêndio') || name.includes('fogo') ||
+        name.includes('alarme') || name.includes('alarm') ||
+        name.includes('siren'))
+        return '🚨';
 
-    if (
-        name.includes('cão') ||
-        name.includes('cachorro') ||
-        name.includes('latido') ||
-        name.includes('dog') ||
-        name.includes('bark')
-    ) return '🐕';
+    if (name.includes('cão') || name.includes('cachorro') ||
+        name.includes('latido') || name.includes('dog') ||
+        name.includes('bark'))
+        return '🐕';
 
-    if (
-        name.includes('porta') ||
-        name.includes('batida') ||
-        name.includes('door') ||
-        name.includes('knock')
-    ) return '🚪';
+    if (name.includes('porta') || name.includes('batida') ||
+        name.includes('door') || name.includes('knock'))
+        return '🚪';
 
-    if (
-        name.includes('speech') ||
-        name.includes('fala')
-    ) return '🗣️';
+    if (name.includes('speech') || name.includes('fala'))
+        return '🗣️';
 
-    if (
-        name.includes('music') ||
-        name.includes('música')
-    ) return '🎵';
+    if (name.includes('music') || name.includes('música'))
+        return '🎵';
 
     return '🔊';
+}
+
+function obterTipoAmbiente(nome: string): string {
+
+    const normalizado = nome.trim().toLowerCase();
+
+    if (normalizado === 'casa' || normalizado === 'em casa')
+        return 'casa';
+
+    if (normalizado === 'trabalho')
+        return 'trabalho';
+
+    if (normalizado === 'rua' || normalizado === 'na rua')
+        return 'rua';
+
+    return 'outro';
+}
+
+function obterNomeAmbiente(tipo: string, personalizado: string) {
+
+    if (personalizado.trim())
+        return personalizado.trim();
+
+    if (tipo === 'casa')
+        return 'Casa';
+
+    if (tipo === 'trabalho')
+        return 'Trabalho';
+
+    if (tipo === 'rua')
+        return 'Rua';
+
+    return tipo === 'outro'
+        ? 'Ambiente personalizado'
+        : tipo;
+}
+
+function formatarDataHora(dataHora: string): string {
+
+    const data = new Date(dataHora);
+
+    if (Number.isNaN(data.getTime())) {
+        return dataHora;
+    }
+
+    return data.toLocaleString('pt-BR');
 }
 
 export function App() {
@@ -125,7 +158,7 @@ export function App() {
 
     }, []);
 
-    // === Controle das telas ===
+    // === Navegação ===
 
     const [telaAtual, setTelaAtual] =
         useState('splash');
@@ -138,16 +171,96 @@ export function App() {
 
     useEffect(() => {
 
-        if (telaAtual === 'login') {
+        if (telaAtual === 'login' || isMobile) {
             void parar();
         }
 
-    }, [telaAtual, parar]);
+    }, [telaAtual, parar, isMobile]);
 
-    // === Dados do usuário ===
+    // === Usuário ===
 
     const [userName, setUserName] = useState('');
     const [userEmail, setUserEmail] = useState('');
+
+    // === Ambientes ===
+
+    const [ambienteEscolhido, setAmbienteEscolhido] =
+        useState('casa');
+
+    const [nomeOutro, setNomeOutro] =
+        useState('');
+
+    const [ambienteConfirmado, setAmbienteConfirmado] =
+        useState(false);
+
+    const ambienteAtual = obterNomeAmbiente(
+        ambienteEscolhido,
+        nomeOutro
+    );
+
+    const tipoAmbiente = obterTipoAmbiente(
+        ambienteEscolhido
+    );
+
+    // === Persistência dos sons ===
+
+    const persistenciaHabilitada =
+        !isMobile &&
+        ambienteConfirmado &&
+        Boolean(obterToken()) &&
+        Boolean(obterUsuario());
+
+    const {
+        eventos,
+        ambiente,
+        carregando,
+        erro
+    } = usePersistenciaSons(
+        monitoramento,
+        ambienteAtual,
+        tipoAmbiente,
+        persistenciaHabilitada
+    );
+
+    const [idsExcluidos, setIdsExcluidos] =
+        useState<number[]>([]);
+
+    const [erroOperacao, setErroOperacao] =
+        useState<string | null>(null);
+
+    const [excluindo, setExcluindo] =
+        useState(false);
+
+    // Transformar os eventos do backend para o formato
+    // utilizado pela tela de histórico.
+
+    const eventosVisiveis = eventos.filter(
+        evento => !idsExcluidos.includes(evento.id)
+    );
+
+    const historico = eventosVisiveis.map(evento => ({
+
+        id: String(evento.id),
+
+        name: evento.tipoSom.nomeSom,
+
+        timestamp: formatarDataHora(evento.dataHora),
+
+        confidence: `${Math.round(evento.confianca)}%`,
+
+        level: 'Não classificado',
+
+        environment: evento.ambiente.nomeAmbiente
+    }));
+
+    const ambientesDisponiveis = Array.from(
+        new Set([
+            ambienteAtual,
+            ...eventosVisiveis.map(
+                evento => evento.ambiente.nomeAmbiente
+            )
+        ])
+    );
 
     // === Alertas ===
 
@@ -166,18 +279,7 @@ export function App() {
     const [isModalOpen, setIsModalOpen] =
         useState(false);
 
-    // === Ambientes ===
-
-    const [ambienteEscolhido, setAmbienteEscolhido] =
-        useState('Casa');
-
-    const [nomeOutro, setNomeOutro] =
-        useState('');
-
-    const ambienteAtual =
-        nomeOutro || ambienteEscolhido;
-
-    // === Detalhes dos alertas mobile ===
+    // === Detalhes mobile ===
 
     const [
         detalhesAlertaSelecionado,
@@ -189,12 +291,13 @@ export function App() {
         environment?: string;
     } | null>(null);
 
-    // === Detalhes dos alertas desktop ===
+    // === Detalhes desktop ===
 
     const [
         detalhesAlertaDesktop,
         setDetalhesAlertaDesktop
     ] = useState<{
+        id?: number;
         title: string;
         confidence: number | string;
         dateOrTime: string;
@@ -222,24 +325,26 @@ export function App() {
 
     }, [telaAtual, isMobile]);
 
-    // === Autenticação desktop ===
+    // === Autenticação ===
 
     const finalizarAutenticacao = () => {
 
         const usuario = obterUsuario();
 
-        if (!usuario) {
-            return;
-        }
+        if (!usuario) return;
 
         setUserName(obterNomeCompleto());
-
         setUserEmail(usuario.email);
+
+        setAmbienteConfirmado(false);
+
+        setIdsExcluidos([]);
+        setErroOperacao(null);
 
         setTelaAtual('select-env');
     };
 
-    // === Encerrar sessão ===
+    // === Logout ===
 
     const realizarLogout = () => {
 
@@ -254,8 +359,13 @@ export function App() {
         setUserName('');
         setUserEmail('');
 
-        setAmbienteEscolhido('Casa');
+        setAmbienteEscolhido('casa');
         setNomeOutro('');
+        setAmbienteConfirmado(false);
+
+        setIdsExcluidos([]);
+        setErroOperacao(null);
+        setExcluindo(false);
 
         setIsSidebarOpen(false);
         setIsModalOpen(false);
@@ -266,12 +376,94 @@ export function App() {
     const irParaLogin = () =>
         setTelaAtual('login');
 
-    // === Troca de ambiente ===
+    // === Trocar ambiente ===
 
-    const alterarAmbiente = (novoAmbiente: string) => {
+    const alterarAmbiente = async (novoAmbiente: string) => {
 
-        setAmbienteEscolhido(novoAmbiente);
-        setNomeOutro('');
+        const nome = novoAmbiente.trim();
+
+        if (!nome || nome === ambienteAtual) return;
+
+        const token = obterToken();
+
+        try {
+
+            // Impedir que resultados do ambiente anterior
+            // sejam associados ao novo ambiente.
+
+            await monitoramento.parar();
+
+            if (obterToken() !== token) return;
+
+            const tipo = obterTipoAmbiente(nome);
+
+            setAmbienteEscolhido(tipo);
+
+            setNomeOutro(
+                tipo === 'outro' ? nome : ''
+            );
+
+        } catch {
+
+            setErroOperacao(
+                'Não foi possível trocar o ambiente.'
+            );
+        }
+    };
+
+    // === Excluir evento real ===
+
+    const excluirEventoSelecionado = async () => {
+
+        const id = detalhesAlertaDesktop?.id;
+
+        const token = obterToken();
+
+        if (excluindo) return;
+
+        if (!id || !token) {
+
+            setErroOperacao(
+                'Não foi possível identificar o evento.'
+            );
+
+            return;
+        }
+
+        setExcluindo(true);
+        setErroOperacao(null);
+
+        try {
+
+            await excluirEvento(id);
+
+            if (obterToken() !== token) return;
+
+            setIdsExcluidos(anteriores => [
+                ...anteriores,
+                id
+            ]);
+
+            setDetalhesAlertaDesktop(null);
+
+            setTelaAtual('historico-alertas');
+
+        } catch (exception) {
+
+            if (obterToken() !== token) return;
+
+            setErroOperacao(
+                exception instanceof Error
+                    ? exception.message
+                    : 'Erro ao excluir evento.'
+            );
+
+        } finally {
+
+            if (obterToken() === token) {
+                setExcluindo(false);
+            }
+        }
     };
 
     // === Navegação mobile ===
@@ -313,10 +505,7 @@ export function App() {
 
         setAlertaAtivo(null);
 
-        if (
-            pagina === 'inicio' ||
-            pagina === 'home'
-        ) {
+        if (pagina === 'inicio' || pagina === 'home') {
 
             setTelaAtual('home');
 
@@ -370,12 +559,10 @@ export function App() {
     };
 
     // =========================================
-    // RENDERIZAÇÃO DESKTOP
+    // DESKTOP
     // =========================================
 
     const renderDesktop = () => {
-
-        // === Alerta ativo ===
 
         if (alertaAtivo) {
 
@@ -406,43 +593,41 @@ export function App() {
                         setTelaAtual('detalhes-alerta');
                     }}
 
-                    onNavigateToHome={() => {
-                        setAlertaAtivo(null);
-                        setTelaAtual('home');
-                    }}
+                    onNavigateToHome={() =>
+                        navegarDesktop('home')
+                    }
 
-                    onNavigateToHistory={() => {
-                        setAlertaAtivo(null);
-                        setTelaAtual('historico-alertas');
-                    }}
+                    onNavigateToHistory={() =>
+                        navegarDesktop('historico-alertas')
+                    }
 
-                    onNavigateToDetect={() => {
-                        setAlertaAtivo(null);
-                        setTelaAtual('detected-sounds');
-                    }}
+                    onNavigateToDetect={() =>
+                        navegarDesktop('detected-sounds')
+                    }
 
-                    onNavigateToAlerts={() => {
-                        setAlertaAtivo(null);
-                        setTelaAtual('alertas');
-                    }}
+                    onNavigateToAlerts={() =>
+                        navegarDesktop('alertas')
+                    }
 
                     onLogout={realizarLogout}
                 />
             );
         }
 
-        // === Splash ===
+        // Splash
 
         if (telaAtual === 'splash') {
 
             return (
                 <SplashScreenDesktop
-                    onNext={() => setTelaAtual('onboarding')}
+                    onNext={() =>
+                        setTelaAtual('onboarding')
+                    }
                 />
             );
         }
 
-        // === Onboarding ===
+        // Onboarding
 
         if (telaAtual === 'onboarding') {
 
@@ -453,7 +638,7 @@ export function App() {
             );
         }
 
-        // === Login desktop ===
+        // Login
 
         if (telaAtual === 'login') {
 
@@ -468,7 +653,7 @@ export function App() {
             );
         }
 
-        // === Cadastro desktop ===
+        // Cadastro
 
         if (telaAtual === 'cadastro') {
 
@@ -480,7 +665,7 @@ export function App() {
             );
         }
 
-        // === Seleção de ambiente ===
+        // Seleção de ambiente
 
         if (telaAtual === 'select-env') {
 
@@ -490,6 +675,18 @@ export function App() {
                         ambiente: string,
                         outroTexto?: string
                     ) => {
+
+                        if (
+                            ambiente === 'outro' &&
+                            !outroTexto?.trim()
+                        ) {
+
+                            window.alert(
+                                'Informe o nome do ambiente.'
+                            );
+
+                            return;
+                        }
 
                         setAmbienteEscolhido(ambiente);
 
@@ -505,7 +702,7 @@ export function App() {
             );
         }
 
-        // === Personalização do ambiente ===
+        // Personalização de ambiente
 
         if (telaAtual === 'customize-env') {
 
@@ -514,14 +711,17 @@ export function App() {
                     ambienteEscolhido={ambienteEscolhido}
                     nomePersonalizado={nomeOutro}
 
-                    onFinish={() =>
-                        setTelaAtual('home')
-                    }
+                    onFinish={() => {
+
+                        setAmbienteConfirmado(true);
+
+                        setTelaAtual('home');
+                    }}
                 />
             );
         }
 
-        // === Home desktop integrada à YAMNet ===
+        // Home integrada à IA
 
         if (telaAtual === 'home') {
 
@@ -554,7 +754,7 @@ export function App() {
             );
         }
 
-        // === Análise avançada ===
+        // Análise avançada
 
         if (telaAtual === 'analise-avancada') {
 
@@ -582,7 +782,7 @@ export function App() {
             );
         }
 
-        // === Histórico desktop ===
+        // Histórico REAL
 
         if (telaAtual === 'historico-alertas') {
 
@@ -590,9 +790,14 @@ export function App() {
                 <AlertHistoryDesktop
                     userName={userName}
                     userEmail={userEmail}
+
                     environmentName={ambienteAtual}
 
-                    detections={[]}
+                    availableEnvironments={
+                        ambientesDisponiveis
+                    }
+
+                    detections={historico}
 
                     onChangeEnvironment={alterarAmbiente}
 
@@ -603,9 +808,15 @@ export function App() {
                     onSelectAlert={(alerta) => {
 
                         setDetalhesAlertaDesktop({
+
+                            id: Number(alerta.id),
+
                             title: alerta.name,
+
                             confidence: alerta.confidence,
+
                             dateOrTime: alerta.timestamp,
+
                             environment:
                                 alerta.environment ||
                                 ambienteAtual
@@ -620,7 +831,7 @@ export function App() {
             );
         }
 
-        // === Detector desktop integrado à YAMNet ===
+        // Detector integrado à IA
 
         if (
             telaAtual === 'detected-sounds' ||
@@ -631,6 +842,7 @@ export function App() {
                 <SoundDetectorDesktop
                     userName={userName}
                     userEmail={userEmail}
+
                     currentEnvironment={ambienteAtual}
 
                     monitoramento={monitoramento}
@@ -653,7 +865,7 @@ export function App() {
             );
         }
 
-        // === Configurações ===
+        // Configurações
 
         if (telaAtual === 'configuracoes') {
 
@@ -669,7 +881,8 @@ export function App() {
             );
         }
 
-        // === Alertas detectados ===
+        // Alertas
+        // A integração das notificações permanece pendente.
 
         if (telaAtual === 'alertas') {
 
@@ -685,9 +898,14 @@ export function App() {
                     onViewDetails={(alertaAtual) => {
 
                         setDetalhesAlertaDesktop({
+
                             title: alertaAtual.sound,
-                            confidence: alertaAtual.confidence,
+
+                            confidence:
+                                alertaAtual.confidence,
+
                             dateOrTime: alertaAtual.time,
+
                             environment:
                                 alertaAtual.environment ||
                                 ambienteAtual
@@ -707,9 +925,26 @@ export function App() {
             );
         }
 
-        // === Detalhes dos alertas ===
+        // Detalhes do evento
 
         if (telaAtual === 'detalhes-alerta') {
+
+            if (!detalhesAlertaDesktop) {
+
+                return (
+                    <div className="p-8">
+                        <p>Nenhum evento selecionado.</p>
+
+                        <button
+                            onClick={() =>
+                                setTelaAtual('historico-alertas')
+                            }
+                        >
+                            Voltar ao histórico
+                        </button>
+                    </div>
+                );
+            }
 
             return (
                 <AlertDetailsDesktop
@@ -717,16 +952,11 @@ export function App() {
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
 
-                    alert={
-                        detalhesAlertaDesktop ?? undefined
+                    alert={detalhesAlertaDesktop}
+
+                    onDeleteEvent={() =>
+                        void excluirEventoSelecionado()
                     }
-
-                    onDeleteEvent={() => {
-
-                        setDetalhesAlertaDesktop(null);
-
-                        setTelaAtual('historico-alertas');
-                    }}
 
                     onBack={() =>
                         setTelaAtual('historico-alertas')
@@ -738,7 +968,7 @@ export function App() {
             );
         }
 
-        // === Perfil ===
+        // Perfil
 
         if (telaAtual === 'perfil') {
 
@@ -754,7 +984,7 @@ export function App() {
             );
         }
 
-        // === Sincronização offline ===
+        // Sincronização offline
 
         if (telaAtual === 'sincronizacao-offline') {
 
@@ -770,7 +1000,7 @@ export function App() {
             );
         }
 
-        // === Sobre ===
+        // Sobre
 
         if (telaAtual === 'sobre') {
 
@@ -785,7 +1015,7 @@ export function App() {
             );
         }
 
-        // === Ajuda e suporte ===
+        // Ajuda
 
         if (telaAtual === 'ajuda') {
 
@@ -805,7 +1035,7 @@ export function App() {
     };
 
     // =========================================
-    // RENDERIZAÇÃO MOBILE
+    // MOBILE
     // =========================================
 
     const renderMobile = () => {
@@ -829,9 +1059,14 @@ export function App() {
                             onViewDetails={() => {
 
                                 setDetalhesAlertaSelecionado({
+
                                     title: alertaAtivo.soundName,
-                                    confidence: alertaAtivo.confidence,
+
+                                    confidence:
+                                        alertaAtivo.confidence,
+
                                     dateOrTime: alertaAtivo.time,
+
                                     environment: ambienteAtual
                                 });
 
@@ -844,9 +1079,8 @@ export function App() {
 
                         <>
 
-                            {/* Splash */}
-
                             {telaAtual === 'splash' && (
+
                                 <SplashScreen
                                     onNext={() =>
                                         setTelaAtual('onboarding1')
@@ -854,9 +1088,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Onboarding */}
-
                             {telaAtual === 'onboarding1' && (
+
                                 <Onboarding1
                                     onNext={() =>
                                         setTelaAtual('onboarding2')
@@ -867,6 +1100,7 @@ export function App() {
                             )}
 
                             {telaAtual === 'onboarding2' && (
+
                                 <Onboarding2
                                     onNext={() =>
                                         setTelaAtual('onboarding3')
@@ -877,6 +1111,7 @@ export function App() {
                             )}
 
                             {telaAtual === 'onboarding3' && (
+
                                 <Onboarding3
                                     onNext={() =>
                                         setTelaAtual('onboarding4')
@@ -887,14 +1122,14 @@ export function App() {
                             )}
 
                             {telaAtual === 'onboarding4' && (
+
                                 <Onboarding4
                                     onFinish={irParaLogin}
                                 />
                             )}
 
-                            {/* Login mobile */}
-
                             {telaAtual === 'login' && (
+
                                 <Login
                                     onLoginSuccess={() =>
                                         setTelaAtual('select-env')
@@ -906,9 +1141,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Cadastro mobile */}
-
                             {telaAtual === 'cadastro' && (
+
                                 <Signup
                                     onSignupSuccess={() =>
                                         setTelaAtual('select-env')
@@ -918,9 +1152,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Seleção de ambiente */}
-
                             {telaAtual === 'select-env' && (
+
                                 <SelectEnvironment
                                     onNext={() =>
                                         setTelaAtual('customize-env')
@@ -928,17 +1161,14 @@ export function App() {
                                 />
                             )}
 
-                            {/* Personalização de ambiente */}
-
                             {telaAtual === 'customize-env' && (
+
                                 <CustomizeEnvironment
                                     onFinish={() =>
                                         setTelaAtual('home')
                                     }
                                 />
                             )}
-
-                            {/* Detalhes de alerta */}
 
                             {telaAtual === 'detalhes-alerta' &&
                                 detalhesAlertaSelecionado && (
@@ -954,7 +1184,9 @@ export function App() {
 
                                         setDetalhesAlertaSelecionado(null);
 
-                                        setTelaAtual('historico-alertas');
+                                        setTelaAtual(
+                                            'historico-alertas'
+                                        );
                                     }}
 
                                     mainAlert={
@@ -963,9 +1195,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Detector mobile */}
-
                             {telaAtual === 'detectar-sons' && (
+
                                 <SoundDetector
                                     onBack={() =>
                                         setTelaAtual('home')
@@ -975,9 +1206,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Histórico mobile */}
-
                             {telaAtual === 'historico-alertas' && (
+
                                 <AlertHistory
                                     onBack={() =>
                                         setTelaAtual('home')
@@ -993,25 +1223,24 @@ export function App() {
 
                                         if (!alerta) return;
 
-                                        const nomeSom =
-                                            alerta.name ||
-                                            alerta.title ||
-                                            'Som não identificado';
-
-                                        const conf =
-                                            alerta.confidence ||
-                                            'Não informada';
-
-                                        const hora =
-                                            alerta.time ||
-                                            alerta.dateOrTime ||
-                                            'Não informada';
-
                                         setDetalhesAlertaSelecionado({
-                                            title: nomeSom,
-                                            confidence: conf,
-                                            dateOrTime: hora,
-                                            environment: ambienteAtual
+
+                                            title:
+                                                alerta.name ||
+                                                alerta.title ||
+                                                'Som não identificado',
+
+                                            confidence:
+                                                alerta.confidence ||
+                                                'Não informada',
+
+                                            dateOrTime:
+                                                alerta.time ||
+                                                alerta.dateOrTime ||
+                                                'Não informada',
+
+                                            environment:
+                                                ambienteAtual
                                         });
 
                                         setTelaAtual('detalhes-alerta');
@@ -1019,9 +1248,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Filtros do histórico */}
-
                             {telaAtual === 'filtros-historico' && (
+
                                 <HistoryFilter
                                     onBack={() =>
                                         setTelaAtual('historico-alertas')
@@ -1029,9 +1257,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Home mobile */}
-
                             {telaAtual === 'home' && (
+
                                 <Home
                                     userName={userName}
 
@@ -1049,9 +1276,8 @@ export function App() {
                                 />
                             )}
 
-                            {/* Sons detectados mobile */}
-
                             {telaAtual === 'detected-sounds' && (
+
                                 <DetectedSounds
                                     onBack={() =>
                                         setTelaAtual('home')
@@ -1066,6 +1292,7 @@ export function App() {
                                             'Som não identificado';
 
                                         setAlertaAtivo({
+
                                             soundName: nomeSom,
 
                                             confidence:
@@ -1082,8 +1309,6 @@ export function App() {
                                     }}
                                 />
                             )}
-
-                            {/* Menu lateral mobile */}
 
                             <Sidebar
                                 isOpen={isSidebarOpen}
@@ -1103,8 +1328,6 @@ export function App() {
                                 userName={userName}
                             />
 
-                            {/* Confirmação de saída */}
-
                             <ConfirmModal
                                 isOpen={isModalOpen}
 
@@ -1118,16 +1341,76 @@ export function App() {
                                     setIsModalOpen(false)
                                 }
                             />
+
                         </>
                     )}
+
                 </div>
             </main>
         );
     };
 
-    return isMobile
-        ? renderMobile()
-        : renderDesktop();
+    if (isMobile) {
+        return renderMobile();
+    }
+
+    // === Desktop e estado da persistência ===
+
+    return (
+        <>
+            {renderDesktop()}
+
+            {persistenciaHabilitada && (
+
+                <div
+                    role="status"
+                    className="fixed bottom-4 left-4 z-50 max-w-sm"
+                >
+
+                    {(erro || erroOperacao) ? (
+
+                        <div className="bg-red-100 border border-red-300 text-red-800 p-3 rounded-xl shadow-lg text-sm">
+
+                            {erroOperacao || erro}
+
+                            {erroOperacao && (
+
+                                <button
+                                    className="ml-2 underline"
+                                    onClick={() =>
+                                        setErroOperacao(null)
+                                    }
+                                >
+                                    Fechar
+                                </button>
+                            )}
+
+                        </div>
+
+                    ) : carregando ? (
+
+                        <div className="bg-white border border-gray-200 text-gray-700 p-3 rounded-xl shadow-lg text-sm">
+                            Carregando ambiente e histórico...
+                        </div>
+
+                    ) : excluindo ? (
+
+                        <div className="bg-white p-3 rounded-xl shadow-lg text-sm">
+                            Excluindo evento...
+                        </div>
+
+                    ) : !ambiente ? (
+
+                        <div className="bg-amber-100 text-amber-900 p-3 rounded-xl text-sm">
+                            Persistência indisponível.
+                        </div>
+
+                    ) : null}
+
+                </div>
+            )}
+        </>
+    );
 }
 
 export default App;

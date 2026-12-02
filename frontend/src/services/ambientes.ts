@@ -1,0 +1,101 @@
+import { requisicaoApi } from './api';
+
+import {
+    obterUsuario,
+    obterToken
+} from './autenticacao';
+
+export interface AmbienteResponse {
+    id: number;
+    nomeAmbiente: string;
+    tipoAmbiente: string;
+}
+
+interface AmbienteRequest {
+    nomeAmbiente: string;
+    tipoAmbiente: string;
+}
+
+// Listar ambientes cadastrados
+
+export async function listarAmbientes():
+    Promise<AmbienteResponse[]> {
+
+    const usuario = obterUsuario();
+
+    const token = obterToken();
+
+    if (!usuario || !token) {
+        throw new Error('Usuário não autenticado.');
+    }
+
+    return requisicaoApi<AmbienteResponse[]>(
+        `/api/ambientes/usuario/${usuario.id}`,
+        {
+            method: 'GET'
+        },
+        token
+    );
+}
+
+// Criar ambiente
+
+export async function criarAmbiente(
+    dados: AmbienteRequest
+): Promise<AmbienteResponse> {
+
+    const token = obterToken();
+
+    if (!token) {
+        throw new Error('Usuário não autenticado.');
+    }
+
+    const nome = dados.nomeAmbiente.trim();
+
+    if (!nome) {
+        throw new Error(
+            'Informe o nome do ambiente.'
+        );
+    }
+
+    return requisicaoApi<AmbienteResponse>(
+        '/api/ambientes',
+        {
+            method: 'POST',
+
+            body: JSON.stringify({
+                nomeAmbiente: nome,
+                tipoAmbiente: dados.tipoAmbiente
+            })
+        },
+        token
+    );
+}
+
+// Recuperar ambiente existente ou cadastrar
+
+export async function obterOuCriarAmbiente(
+    nome: string,
+    tipo: string
+): Promise<AmbienteResponse> {
+
+    const ambientes = await listarAmbientes();
+
+    const existente = ambientes.find(ambiente =>
+
+        ambiente.nomeAmbiente.toLowerCase() ===
+            nome.trim().toLowerCase() &&
+
+        ambiente.tipoAmbiente.toLowerCase() ===
+            tipo.toLowerCase()
+    );
+
+    if (existente) {
+        return existente;
+    }
+
+    return criarAmbiente({
+        nomeAmbiente: nome,
+        tipoAmbiente: tipo
+    });
+}
