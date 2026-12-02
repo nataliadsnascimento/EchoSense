@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useMonitoramentoAudio } from './hooks/useMonitoramentoAudio.js';
+import { encerrarSessao } from './services/autenticacao';
 
 // === Importações do Desktop ===
 
@@ -209,6 +210,8 @@ export function App() {
     // === Encerrar sessão ===
 
     const realizarLogout = () => {
+
+        encerrarSessao();
 
         void monitoramento.parar();
 
