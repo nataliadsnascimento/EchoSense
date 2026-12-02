@@ -1,29 +1,23 @@
-import React from 'react';
-import { ChevronLeft, Bell, Baby, AlertTriangle, DoorClosed, Dog, Home, Clock, Search, User } from 'lucide-react';
-
-interface SoundItem {
-    id: string;
-    title: string;
-    confidence: number;
-    time: string;
-    icon: React.ReactNode;
-    isAlarm?: boolean;
-}
+import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
+import { traduzirSom, getIconeSom } from '../../services/sons';
+import { ChevronLeft, Bell, Home, Clock, Search, User } from 'lucide-react';
 
 interface DetectarSonsProps {
     onBack?: () => void;
     onNavigate?: (tab: string) => void;
+    monitoramento: MonitoramentoAudio;
+    pronto: boolean;
 }
 
-const detectedSounds: SoundItem[] = [
-    { id: '1', title: 'Campainha', confidence: 98, time: '10:22:45', icon: <Bell size={24} /> },
-    { id: '2', title: 'Choro de bebê', confidence: 97, time: '10:15:32', icon: <Baby size={24} /> },
-    { id: '3', title: 'Alarme', confidence: 96, time: '09:47:21', icon: <AlertTriangle size={24} />, isAlarm: true },
-    { id: '4', title: 'Porta batendo', confidence: 93, time: '09:20:11', icon: <DoorClosed size={24} /> },
-    { id: '5', title: 'Cachorro latindo', confidence: 93, time: '09:56:03', icon: <Dog size={24} /> }
-];
-
-export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate }) => {
+export const SoundDetector = ({ onBack, onNavigate, monitoramento, pronto }: DetectarSonsProps) => {
+    const detectedSounds = monitoramento.resultados.map(item => ({
+        id: item.indice,
+        title: traduzirSom(item.classe),
+        confidence: Math.round(item.pontuacao * 100),
+        time: '',
+        icon: getIconeSom(item.classe),
+        isAlarm: false
+    }));
     return (
         <div className="onboarding-screen" style={{ display: 'flex', flexDirection: 'column', height: '100%', paddingBottom: 0 }}>
             <div
@@ -48,7 +42,7 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate 
                     <h1 style={{ color: 'var(--purple)', fontSize: 22, fontWeight: 700, margin: 0, lineHeight: 1.2 }}>
                         Sons detectados
                     </h1>
-                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>Em tempo real</span>
+                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>{monitoramento.ativo ? 'Em tempo real' : 'Monitoramento pausado'}</span>
                 </div>
             </div>
 
@@ -65,6 +59,11 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate 
                         boxShadow: '0 4px 14px rgba(76, 52, 138, 0.08)'
                     }}
                 >
+                    <button disabled={!pronto && !monitoramento.ativo} className="m-3 p-3 bg-[#5D4A88] rounded-xl text-white font-bold text-xs" onClick={() => monitoramento.ativo ? void monitoramento.parar() : monitoramento.iniciar()}>
+                        {monitoramento.ativo ? 'Pausar monitoramento' : 'Iniciar monitoramento'}
+                    </button>
+                    {monitoramento.erro && <p role="alert" className="p-3 text-xs text-red-600">{monitoramento.erro}</p>}
+                    {!detectedSounds.length && <p className="p-4 text-xs text-gray-500">Nenhum som identificado no momento.</p>}
                     {detectedSounds.map((item, index) => (
                         <div
                             key={item.id}

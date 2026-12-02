@@ -1,12 +1,18 @@
 import { useState } from 'react';
+import type { TipoAmbiente } from '../../services/preferenciasSons';
 import logoIcon from '../../assets/som.png';
 
 interface Props {
-    onNext: () => void;
+    onNext: (tipo: TipoAmbiente, nome: string) => void;
+    ambienteInicial?: string;
+    nomeInicial?: string;
 }
 
-export function SelectEnvironment({ onNext }: Props) {
-    const [selectedEnv, setSelectedEnv] = useState('casa');
+export function SelectEnvironment({ onNext, ambienteInicial = 'casa', nomeInicial = '' }: Props) {
+    const [selectedEnv, setSelectedEnv] = useState<TipoAmbiente>(
+        ambienteInicial === 'casa' || ambienteInicial === 'trabalho' || ambienteInicial === 'rua' ? ambienteInicial : 'outro'
+    );
+    const [nome, setNome] = useState(nomeInicial);
 
     return (
         <div className="h-full bg-[#F8F7FA] flex flex-col justify-between font-sans relative overflow-hidden p-5">
@@ -55,6 +61,11 @@ export function SelectEnvironment({ onNext }: Props) {
                         <span className="font-bold text-xs text-[#5D4A88]">Estou no trabalho</span>
                     </button>
 
+                    <button type="button" onClick={() => setSelectedEnv('rua')}
+                        className={`w-full bg-white p-3.5 rounded-2xl border flex items-center gap-3 shadow-sm ${selectedEnv === 'rua' ? 'border-[#5D4A88] ring-2 ring-[#5D4A88]/20' : 'border-gray-200'}`}>
+                        <span className="w-8 h-8 rounded-xl bg-purple-50 flex items-center justify-center">🚶</span>
+                        <span className="font-bold text-xs text-[#5D4A88]">Estou na rua</span>
+                    </button>
                     <button
                         type="button"
                         onClick={() => setSelectedEnv('outro')}
@@ -65,13 +76,18 @@ export function SelectEnvironment({ onNext }: Props) {
                         </div>
                         <span className="font-bold text-xs text-[#5D4A88]">Outro ambiente</span>
                     </button>
+                    {selectedEnv === 'outro' && (
+                        <input aria-label="Nome do ambiente" placeholder="Nome do ambiente" value={nome} maxLength={100}
+                            onChange={e => setNome(e.target.value)} className="w-full p-3 rounded-xl border border-gray-200 text-gray-800" />
+                    )}
                 </div>
             </div>
 
             {/* Botão Inferior */}
             <div className="flex flex-col items-center mb-1 z-10">
                 <button
-                    onClick={onNext}
+                    disabled={selectedEnv === 'outro' && !nome.trim()}
+                    onClick={() => onNext(selectedEnv, selectedEnv === 'outro' ? nome.trim() : '')}
                     className="w-full bg-[#5D4A88] hover:bg-[#4A2E7A] transition-colors text-white py-3.5 rounded-xl font-bold text-sm shadow-md"
                 >
                     Continuar

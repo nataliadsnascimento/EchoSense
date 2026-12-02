@@ -1,7 +1,14 @@
-import { useState } from 'react';
+import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
+import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { getIconeSom } from '../../services/sons';
 import { Home as HomeIcon, Clock, Search, Bell, User } from 'lucide-react';
 
 interface HomeProps {
+    ambiente: string;
+    monitoramento: MonitoramentoAudio;
+    eventos: EventoSonoroResponse[];
+    onConfigurarAmbiente: () => void;
+    pronto: boolean;
     userName?: string;
     onOpenSidebar: () => void;
     onNavigateToDetect: () => void;
@@ -9,21 +16,11 @@ interface HomeProps {
     onNavigate?: (tab: string) => void;
 }
 
-export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect, onNavigateToHistory, onNavigate }: HomeProps) {
-    const [environment, setEnvironment] = useState<'casa' | 'trabalho'>('casa');
-    const [isMonitoring, setIsMonitoring] = useState(true);
-
-    const alertsData = environment === 'casa' ? [
-        { id: 1, title: 'Campainha', time: 'Hoje, 10:23', icon: '🔔' },
-        { id: 2, title: 'Choro de Bebê', time: 'Hoje, 09:15', icon: '👶' },
-        { id: 3, title: 'Alarme', time: 'Ontem, 22:47', icon: '⚠️' },
-        { id: 4, title: 'Porta Batendo', time: 'Ontem, 18:30', icon: '🚪' },
-    ] : [
-        { id: 1, title: 'Passos', time: 'Hoje, 10:23', icon: '👣' },
-        { id: 2, title: 'Vozes no Ambiente', time: 'Hoje, 09:15', icon: '🗣️' },
-        { id: 3, title: 'Impressora', time: 'Ontem, 22:47', icon: '🖨️' },
-        { id: 4, title: 'Porta Fechando', time: 'Ontem, 18:30', icon: '🚪' }
-    ];
+export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect, onNavigateToHistory, onNavigate, ambiente, monitoramento, eventos, onConfigurarAmbiente, pronto }: HomeProps) {
+    const isMonitoring = monitoramento.ativo;
+    const alertsData = eventos.filter(e => e.ambiente.nomeAmbiente === ambiente).slice(0, 5).map(e => ({
+        id: e.id, title: e.tipoSom.nomeSom, time: new Date(e.dataHora).toLocaleString('pt-BR'), icon: getIconeSom(e.tipoSom.nomeSom)
+    }));
 
     return (
         <div className="flex-1 bg-[#F8F7FA] flex flex-col font-sans relative overflow-hidden">
@@ -53,15 +50,15 @@ export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect,
                 <div className="bg-white rounded-[20px] p-3.5 shadow-sm border border-gray-100 mb-3 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-xl bg-purple-50 flex items-center justify-center text-[#5D4A88]">
-                            {environment === 'casa' ? '🏠' : '💼'}
+                            {ambiente === 'Casa' ? '🏠' : ambiente === 'Trabalho' ? '💼' : '📍'}
                         </div>
                         <div>
                             <span className="text-[10px] font-bold text-gray-400 uppercase">Ambiente atual</span>
-                            <p className="text-xs font-bold text-gray-800 capitalize">{environment === 'casa' ? 'Casa' : 'Trabalho'}</p>
+                            <p className="text-xs font-bold text-gray-800 capitalize">{ambiente}</p>
                         </div>
                     </div>
                     <button
-                        onClick={() => setEnvironment(environment === 'casa' ? 'trabalho' : 'casa')}
+                        onClick={onConfigurarAmbiente}
                         className="text-xs font-bold text-[#5D4A88] hover:underline cursor-pointer"
                     >
                         Trocar ambiente ›
@@ -71,8 +68,8 @@ export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect,
                 <div className="bg-white rounded-[24px] p-4 shadow-sm border border-gray-100 mb-3">
                     <div className="flex justify-between items-start mb-2">
                         <div>
-                            <h3 className="text-xs font-bold text-gray-800">Monitoramento em segundo plano</h3>
-                            <p className="text-[10px] text-gray-400">Gerencie a detecção de sons.</p>
+                            <h3 className="text-xs font-bold text-gray-800">Monitoramento de sons</h3>
+                            <p className="text-[10px] text-gray-400">Mantenha o aplicativo aberto para detectar sons.</p>
                         </div>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${isMonitoring ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${isMonitoring ? 'bg-green-500' : 'bg-amber-500'}`} />
@@ -80,6 +77,8 @@ export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect,
                         </span>
                     </div>
 
+                    {monitoramento.erro && <p role="alert" className="text-xs text-red-600 mb-2">{monitoramento.erro}</p>}
+                    {!pronto && !isMonitoring && <p className="text-xs text-gray-500 mb-2">Aguardando configuração do ambiente.</p>}
                     {!isMonitoring && (
                         <p className="text-[10px] text-gray-400 mb-3">
                             O monitoramento está pausado. Você não receberá alertas visuais até retomar o serviço.
@@ -87,14 +86,14 @@ export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect,
                     )}
 
                     <button
-                        onClick={() => setIsMonitoring(!isMonitoring)}
+                        onClick={() => isMonitoring ? void monitoramento.parar() : monitoramento.iniciar()} disabled={!pronto && !isMonitoring}
                         className={`w-full py-2.5 rounded-xl font-bold text-xs border cursor-pointer transition-colors ${
                             isMonitoring
                                 ? 'bg-purple-50 border-purple-200 text-[#5D4A88]'
                                 : 'bg-[#5D4A88] text-white border-transparent'
                         }`}
                     >
-                        {isMonitoring ? '⏸ Pausar monitoramento' : '▶ Retomar monitoramento'}
+                        {isMonitoring ? '⏸ Pausar monitoramento' : '▶ Iniciar monitoramento'}
                     </button>
                 </div>
 
@@ -104,6 +103,7 @@ export function Home({ userName = "Usuário", onOpenSidebar, onNavigateToDetect,
                 </div>
 
                 <div className="flex flex-col gap-2">
+                    {alertsData.length === 0 && <p className="text-xs text-gray-500 p-2">Nenhum evento registrado neste ambiente.</p>}
                     {alertsData.map((item) => (
                         <div key={item.id} className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center gap-3">
                             <div className="w-8 h-8 rounded-xl bg-purple-50 flex items-center justify-center text-[#5D4A88]">

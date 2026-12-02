@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { cadastrarUsuario, realizarLogin } from '../../services/autenticacao';
 import logoIcon from '../../assets/som.png';
 
 interface Props {
@@ -8,6 +10,44 @@ interface Props {
 
 export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
     const [showPassword, setShowPassword] = useState(false);
+    const [salvando, setSalvando] = useState(false);
+    const [erro, setErro] = useState('');
+
+    async function cadastrar(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        if (salvando) return;
+
+        const dados = new FormData(e.currentTarget);
+
+        const [nome, ...resto] = String(dados.get('nome') || '').trim().split(/\s+/);
+        const sobrenome = resto.join(' ');
+
+        if (!nome || !sobrenome) {
+            setErro('Informe nome e sobrenome.');
+            return;
+        }
+
+        const email = String(dados.get('email') || '').trim();
+        const senha = String(dados.get('senha') || '');
+
+        setSalvando(true);
+        setErro('');
+
+        let criado = false;
+
+        try {
+            await cadastrarUsuario({ nome, sobrenome, email, senha });
+            criado = true;
+            await realizarLogin({ email, senha });
+            onSignupSuccess();
+
+        } catch (e) {
+            setErro(criado ? 'Conta criada. Entre pela tela de login.' : e instanceof Error ? e.message : 'Erro no cadastro.');
+        } finally {
+            setSalvando(false);
+        }
+    }
 
     return (
         <div className="h-full bg-[#F8F7FA] flex flex-col justify-between font-sans relative overflow-hidden p-5">
@@ -32,12 +72,12 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                     </p>
                 </div>
 
-                <form onSubmit={(e) => { e.preventDefault(); onSignupSuccess(); }} className="flex flex-col gap-2.5">
+                <form onSubmit={cadastrar} className="flex flex-col gap-2.5">
                     {/* Campo Nome Completo */}
                     <div>
                         <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Nome completo</label>
                         <input
-                            type="text"
+                            type="text" name="nome" required autoComplete="name"
                             placeholder="Seu nome"
                             className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50/50"
                         />
@@ -47,7 +87,7 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                     <div>
                         <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">E-mail</label>
                         <input
-                            type="email"
+                            type="email" name="email" required autoComplete="email"
                             placeholder="seu@gmail.com"
                             className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50/50"
                         />
@@ -58,7 +98,7 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                         <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Senha</label>
                         <div className="relative">
                             <input
-                                type={showPassword ? "text" : "password"}
+                                type={showPassword ? "text" : "password"} name="senha" required minLength={6} autoComplete="new-password"
                                 placeholder="Mínimo de 6 caracteres"
                                 className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50/50 pr-9"
                             />
@@ -74,12 +114,13 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                         </div>
                     </div>
 
+                    {erro && <p role="alert" className="text-xs text-red-600">{erro}</p>}
                     {/* Botão Cadastrar */}
                     <button
-                        type="submit"
+                        type="submit" disabled={salvando}
                         className="w-full bg-[#5D4A88] hover:bg-[#4A2E7A] transition-colors text-white py-3 rounded-xl font-bold text-xs mt-2 shadow-md"
                     >
-                        Cadastrar
+                        {salvando ? 'Cadastrando...' : 'Cadastrar'}
                     </button>
                 </form>
             </div>

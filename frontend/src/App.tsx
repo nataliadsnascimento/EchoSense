@@ -50,7 +50,10 @@ import { DetectedSounds } from './pages/mobile/DetectedSounds';
 import { AlertScreen } from './pages/mobile/AlertScreen';
 import { SoundDetector } from './pages/mobile/SoundDetector';
 import { AlertHistory } from './pages/mobile/AlertHistory';
-import { HistoryFilter } from './pages/mobile/HistoryFilter';
+import { HistoryFilter, filtrarEventosMobile } from './pages/mobile/HistoryFilter';
+import type { FiltrosMobile } from './pages/mobile/HistoryFilter';
+import type { EventoSonoroResponse } from './services/eventosSonoros';
+import { MobileSettings } from './pages/mobile/MobileSettings';
 import { AlertDetails } from './components/AlertDetails';
 
 // === Componentes globais ===
@@ -172,11 +175,11 @@ export function App() {
 
     useEffect(() => {
 
-        if (telaAtual === 'login' || isMobile) {
+        if (telaAtual === 'login') {
             void parar();
         }
 
-    }, [telaAtual, parar, isMobile]);
+    }, [telaAtual, parar]);
 
     // === Usuário ===
 
@@ -212,7 +215,6 @@ export function App() {
     useConfiguracaoDeteccao();
 
     const persistenciaHabilitada =
-        !isMobile &&
         ambienteConfirmado &&
         Boolean(obterToken()) &&
         Boolean(obterUsuario());
@@ -321,7 +323,7 @@ export function App() {
 
         novos.forEach(evento => vistos.add(evento.id));
 
-        if (!monitoramento.ativo || isMobile) return;
+        if (!monitoramento.ativo) return;
 
         const novo = novos.find(
             evento => evento.ambiente.id === ambiente.id
@@ -356,12 +358,16 @@ export function App() {
     const [isModalOpen, setIsModalOpen] =
         useState(false);
 
+    const [filtrosMobile, setFiltrosMobile] = useState<FiltrosMobile>({
+        periodo: 'todos',
+        categoria: 'Todos'
+    });
+
     // === Detalhes mobile ===
 
-    const [
-        detalhesAlertaSelecionado,
-        setDetalhesAlertaSelecionado
-    ] = useState<{
+    const [detalhesAlertaSelecionado, setDetalhesAlertaSelecionado] = useState<{
+        id?: number;
+        icon?: string;
         title: string;
         confidence: string;
         dateOrTime: string;
@@ -405,6 +411,7 @@ export function App() {
     // === Autenticação ===
 
     const finalizarAutenticacao = () => {
+        setFiltrosMobile({ periodo: 'todos', categoria: 'Todos' });
 
         const usuario = obterUsuario();
 
@@ -492,9 +499,7 @@ export function App() {
     };
     // === Excluir evento real ===
 
-    const excluirEventoSelecionado = async () => {
-
-        const id = detalhesAlertaDesktop?.id;
+    const excluirEventoSelecionado = async (id = detalhesAlertaDesktop?.id) => {
 
         const token = obterToken();
 
@@ -524,7 +529,7 @@ export function App() {
             ]);
 
             setDetalhesAlertaDesktop(null);
-
+            setDetalhesAlertaSelecionado(null);
             setTelaAtual('historico-alertas');
 
         } catch (exception) {
@@ -550,34 +555,27 @@ export function App() {
     const handleNavigation = (tab: string) => {
 
         setAlertaAtivo(null);
+        setIsSidebarOpen(false);
 
         if (tab === 'inicio' || tab === 'home') {
-
             setTelaAtual('home');
 
-        } else if (
-            tab === 'detectar' ||
-            tab === 'detectar-sons'
-        ) {
-
+        } else if (tab === 'detectar' || tab === 'detectar-sons') {
             setTelaAtual('detectar-sons');
 
-        } else if (
-            tab === 'historico' ||
-            tab === 'historico-alertas'
-        ) {
-
+        } else if (tab === 'historico' || tab === 'historico-alertas') {
             setTelaAtual('historico-alertas');
 
-        } else if (
-            tab === 'alertas' ||
-            tab === 'detected-sounds'
-        ) {
-
+        } else if (tab === 'alertas' || tab === 'detected-sounds') {
             setTelaAtual('detected-sounds');
+
+        } else if (tab === 'perfil' || tab === 'configuracoes') {
+            setTelaAtual('perfil');
+
+        } else if (tab === 'sincronizacao-offline' || tab === 'sobre' || tab === 'ajuda') {
+            setTelaAtual(tab);
         }
     };
-
     // === Navegação desktop ===
 
     const navegarDesktop = (pagina: string) => {
@@ -1143,10 +1141,55 @@ export function App() {
 
     const renderMobile = () => {
 
-        return (
-            <main className="bg-gray-950 min-h-screen w-full flex items-center justify-center p-2">
+        const eventosFiltrados = filtrarEventosMobile(
+            eventosVisiveis,
+            filtrosMobile
+        );
 
-                <div className="w-full max-w-[412px] h-[780px] bg-[#F8F7FA] shadow-2xl overflow-hidden rounded-[32px] border-4 border-gray-800 flex flex-col relative">
+        const listaAlertas = eventosVisiveis
+            .filter(e => e.ambiente.nomeAmbiente === ambienteAtual)
+            .map(e => ({
+                id: e.id,
+                name: e.tipoSom.nomeSom,
+                confidence: `${Math.round(e.confianca)}%`,
+                time: formatarDataHora(e.dataHora),
+                icon: getSoundIcon(e.tipoSom.nomeSom)
+            }));
+
+        const pronto =
+            persistenciaHabilitada &&
+            !carregando &&
+            !!ambiente &&
+            !erro &&
+            configuracaoDeteccao.confiancaMinima !== null;
+
+        const abrirDetalhes = (evento: EventoSonoroResponse) => {
+
+            setDetalhesAlertaSelecionado({
+                id: evento.id,
+                title: evento.tipoSom.nomeSom,
+                confidence: `${Math.round(evento.confianca)}%`,
+                dateOrTime: formatarDataHora(evento.dataHora),
+                environment: evento.ambiente.nomeAmbiente,
+                icon: getSoundIcon(evento.tipoSom.nomeSom)
+            });
+
+            setDetalhesAlertaDesktop({
+                id: evento.id,
+                title: evento.tipoSom.nomeSom,
+                confidence: evento.confianca,
+                dateOrTime: formatarDataHora(evento.dataHora),
+                environment: evento.ambiente.nomeAmbiente
+            });
+
+            setAlertaAtivo(null);
+            setTelaAtual('detalhes-alerta');
+        };
+
+        return (
+            <main className="bg-gray-950 min-h-dvh w-full flex items-center justify-center">
+
+                <div className="w-full max-w-[412px] h-dvh max-h-[900px] bg-[#F8F7FA] shadow-2xl overflow-hidden flex flex-col relative">
 
                     {alertaAtivo ? (
 
@@ -1155,26 +1198,19 @@ export function App() {
                             confidence={alertaAtivo.confidence}
                             time={alertaAtivo.time}
 
-                            onDismiss={() =>
-                                setAlertaAtivo(null)
-                            }
+                            onDismiss={() => setAlertaAtivo(null)}
 
                             onViewDetails={() => {
+                                const evento = eventosVisiveis.find(
+                                    e => e.id === alertaAtivo.id
+                                );
 
-                                setDetalhesAlertaSelecionado({
-
-                                    title: alertaAtivo.soundName,
-
-                                    confidence:
-                                        alertaAtivo.confidence,
-
-                                    dateOrTime: alertaAtivo.time,
-
-                                    environment: ambienteAtual
-                                });
-
-                                setAlertaAtivo(null);
-                                setTelaAtual('detalhes-alerta');
+                                if (evento) {
+                                    abrirDetalhes(evento);
+                                } else {
+                                    setAlertaAtivo(null);
+                                    setTelaAtual('historico-alertas');
+                                }
                             }}
                         />
 
@@ -1183,276 +1219,234 @@ export function App() {
                         <>
 
                             {telaAtual === 'splash' && (
-
                                 <SplashScreen
-                                    onNext={() =>
-                                        setTelaAtual('onboarding1')
-                                    }
+                                    onNext={() => setTelaAtual('onboarding1')}
                                 />
                             )}
 
-                            {telaAtual === 'onboarding1' && (
-
+                            {(telaAtual === 'onboarding1' || telaAtual === 'onboarding') && (
                                 <Onboarding1
-                                    onNext={() =>
-                                        setTelaAtual('onboarding2')
-                                    }
-
+                                    onNext={() => setTelaAtual('onboarding2')}
                                     onSkip={irParaLogin}
                                 />
                             )}
 
                             {telaAtual === 'onboarding2' && (
-
                                 <Onboarding2
-                                    onNext={() =>
-                                        setTelaAtual('onboarding3')
-                                    }
-
+                                    onNext={() => setTelaAtual('onboarding3')}
                                     onSkip={irParaLogin}
                                 />
                             )}
 
                             {telaAtual === 'onboarding3' && (
-
                                 <Onboarding3
-                                    onNext={() =>
-                                        setTelaAtual('onboarding4')
-                                    }
-
+                                    onNext={() => setTelaAtual('onboarding4')}
                                     onSkip={irParaLogin}
                                 />
                             )}
 
                             {telaAtual === 'onboarding4' && (
-
-                                <Onboarding4
-                                    onFinish={irParaLogin}
-                                />
+                                <Onboarding4 onFinish={irParaLogin}/>
                             )}
 
                             {telaAtual === 'login' && (
-
                                 <Login
-                                    onLoginSuccess={() =>
-                                        setTelaAtual('select-env')
-                                    }
-
-                                    onGoToSignup={() =>
-                                        setTelaAtual('cadastro')
-                                    }
+                                    onLoginSuccess={finalizarAutenticacao}
+                                    onGoToSignup={() => setTelaAtual('cadastro')}
                                 />
                             )}
 
                             {telaAtual === 'cadastro' && (
-
                                 <Signup
-                                    onSignupSuccess={() =>
-                                        setTelaAtual('select-env')
-                                    }
-
+                                    onSignupSuccess={finalizarAutenticacao}
                                     onGoToLogin={irParaLogin}
                                 />
                             )}
 
                             {telaAtual === 'select-env' && (
-
                                 <SelectEnvironment
-                                    onNext={() =>
-                                        setTelaAtual('customize-env')
-                                    }
+                                    ambienteInicial={tipoAmbiente}
+                                    nomeInicial={nomeOutro}
+                                    onNext={(tipo, nome) => {
+                                        setAmbienteEscolhido(tipo);
+                                        setNomeOutro(nome);
+                                        setTelaAtual('customize-env');
+                                    }}
                                 />
                             )}
 
                             {telaAtual === 'customize-env' && (
-
                                 <CustomizeEnvironment
-                                    onFinish={() =>
-                                        setTelaAtual('home')
-                                    }
-                                />
-                            )}
-
-                            {telaAtual === 'detalhes-alerta' &&
-                                detalhesAlertaSelecionado && (
-
-                                <AlertDetails
-                                    onBack={() =>
-                                        setTelaAtual('historico-alertas')
-                                    }
-
-                                    onNavigate={handleNavigation}
-
-                                    onDeleteEvent={() => {
-
-                                        setDetalhesAlertaSelecionado(null);
-
-                                        setTelaAtual(
-                                            'historico-alertas'
-                                        );
+                                    tipo={tipoAmbiente}
+                                    nome={ambienteAtual}
+                                    onFinish={() => {
+                                        setAmbienteConfirmado(true);
+                                        setTelaAtual('home');
                                     }}
-
-                                    mainAlert={
-                                        detalhesAlertaSelecionado
-                                    }
-                                />
-                            )}
-
-                            {telaAtual === 'detectar-sons' && (
-
-                                <SoundDetector
-                                    onBack={() =>
-                                        setTelaAtual('home')
-                                    }
-
-                                    onNavigate={handleNavigation}
-                                />
-                            )}
-
-                            {telaAtual === 'historico-alertas' && (
-
-                                <AlertHistory
-                                    onBack={() =>
-                                        setTelaAtual('home')
-                                    }
-
-                                    onOpenFilter={() =>
-                                        setTelaAtual('filtros-historico')
-                                    }
-
-                                    onNavigate={handleNavigation}
-
-                                    onSelectAlert={(alerta?: any) => {
-
-                                        if (!alerta) return;
-
-                                        setDetalhesAlertaSelecionado({
-
-                                            title:
-                                                alerta.name ||
-                                                alerta.title ||
-                                                'Som não identificado',
-
-                                            confidence:
-                                                alerta.confidence ||
-                                                'Não informada',
-
-                                            dateOrTime:
-                                                alerta.time ||
-                                                alerta.dateOrTime ||
-                                                'Não informada',
-
-                                            environment:
-                                                ambienteAtual
-                                        });
-
-                                        setTelaAtual('detalhes-alerta');
-                                    }}
-                                />
-                            )}
-
-                            {telaAtual === 'filtros-historico' && (
-
-                                <HistoryFilter
-                                    onBack={() =>
-                                        setTelaAtual('historico-alertas')
-                                    }
                                 />
                             )}
 
                             {telaAtual === 'home' && (
-
                                 <Home
                                     userName={userName}
-
-                                    onOpenSidebar={() =>
-                                        setIsSidebarOpen(true)
-                                    }
-
-                                    onNavigateToDetect={() =>
-                                        setTelaAtual('detected-sounds')
-                                    }
-
-                                    onNavigateToHistory={() =>
-                                        setTelaAtual('historico-alertas')
-                                    }
+                                    ambiente={ambienteAtual}
+                                    eventos={eventosVisiveis}
+                                    monitoramento={monitoramento}
+                                    pronto={pronto}
+                                    onConfigurarAmbiente={() => void configurarAmbiente()}
+                                    onOpenSidebar={() => setIsSidebarOpen(true)}
+                                    onNavigateToDetect={() => setTelaAtual('detectar-sons')}
+                                    onNavigateToHistory={() => setTelaAtual('historico-alertas')}
+                                    onNavigate={handleNavigation}
                                 />
                             )}
 
-                            {telaAtual === 'detected-sounds' && (
+                            {telaAtual === 'detectar-sons' && (
+                                <SoundDetector
+                                    monitoramento={monitoramento}
+                                    pronto={pronto}
+                                    onBack={() => setTelaAtual('home')}
+                                    onNavigate={handleNavigation}
+                                />
+                            )}
 
+                            {(telaAtual === 'detected-sounds' || telaAtual === 'alertas') && (
                                 <DetectedSounds
-                                    onBack={() =>
-                                        setTelaAtual('home')
-                                    }
+                                    soundsList={listaAlertas}
+                                    onBack={() => setTelaAtual('home')}
+                                    onSelectAlert={item => {
+                                        const evento = eventosVisiveis.find(
+                                            e => e.id === Number(item.id)
+                                        );
 
-                                    onSelectAlert={(alerta?: any) => {
-
-                                        if (!alerta) return;
-
-                                        const nomeSom =
-                                            alerta.name ||
-                                            'Som não identificado';
-
-                                        setAlertaAtivo({
-
-                                            soundName: nomeSom,
-
-                                            confidence:
-                                                alerta.confidence ||
-                                                'Não informada',
-
-                                            time:
-                                                alerta.time ||
-                                                'Não informada',
-
-                                            icon:
-                                                getSoundIcon(nomeSom)
-                                        });
+                                        if (evento) abrirDetalhes(evento);
                                     }}
                                 />
                             )}
 
+                            {telaAtual === 'historico-alertas' && (
+                                <AlertHistory
+                                    eventos={eventosFiltrados}
+                                    onBack={() => setTelaAtual('home')}
+                                    onOpenFilter={() => setTelaAtual('filtros-historico')}
+                                    onNavigate={handleNavigation}
+                                    onSelectAlert={abrirDetalhes}
+                                />
+                            )}
+
+                            {telaAtual === 'filtros-historico' && (
+                                <HistoryFilter
+                                    eventos={eventosVisiveis}
+                                    filtros={filtrosMobile}
+                                    onBack={() => setTelaAtual('historico-alertas')}
+                                    onApply={f => {
+                                        setFiltrosMobile(f);
+                                        setTelaAtual('historico-alertas');
+                                    }}
+                                />
+                            )}
+
+                            {telaAtual === 'detalhes-alerta' && (
+                                <AlertDetails
+                                    mainAlert={detalhesAlertaSelecionado ?? (
+                                        detalhesAlertaDesktop
+                                            ? {
+                                                ...detalhesAlertaDesktop,
+                                                confidence: String(detalhesAlertaDesktop.confidence)
+                                            }
+                                            : undefined
+                                    )}
+                                    onBack={() => setTelaAtual('historico-alertas')}
+                                    onNavigate={handleNavigation}
+                                    onDeleteEvent={() =>
+                                        void excluirEventoSelecionado(
+                                            detalhesAlertaSelecionado?.id ??
+                                            detalhesAlertaDesktop?.id
+                                        )
+                                    }
+                                />
+                            )}
+
+                            {(telaAtual === 'perfil' || telaAtual === 'configuracoes') && (
+                                <MobileSettings
+                                    nome={userName}
+                                    email={userEmail}
+                                    ambiente={ambienteAtual}
+                                    confianca={configuracaoDeteccao.confiancaMinima}
+                                    salvando={configuracaoDeteccao.salvando}
+                                    erro={configuracaoDeteccao.erro}
+                                    onAlterar={configuracaoDeteccao.alterarConfianca}
+                                    onConfigurar={() => void configurarAmbiente()}
+                                    onVoltar={() => setTelaAtual('home')}
+                                    onSair={realizarLogout}
+                                />
+                            )}
+
+                            {['sincronizacao-offline', 'analise-avancada', 'sobre', 'ajuda'].includes(telaAtual) && (
+
+                                <div className="p-5 text-gray-800">
+
+                                    <p>
+                                        Esta tela ainda não está disponível no modo mobile.
+                                    </p>
+
+                                    <button
+                                        className="text-[#5D4A88] mt-3"
+                                        onClick={() => setTelaAtual('home')}
+                                    >
+                                        Voltar
+                                    </button>
+
+                                </div>
+
+                            )}
+
                             <Sidebar
                                 isOpen={isSidebarOpen}
-
-                                onClose={() =>
-                                    setIsSidebarOpen(false)
-                                }
-
+                                onClose={() => setIsSidebarOpen(false)}
                                 onNavigate={handleNavigation}
-
                                 onOpenLogoutModal={() => {
-
                                     setIsSidebarOpen(false);
                                     setIsModalOpen(true);
                                 }}
-
                                 userName={userName}
                             />
 
                             <ConfirmModal
                                 isOpen={isModalOpen}
-
                                 title="Tem certeza que deseja sair?"
-
                                 confirmLabel="Sair"
-
                                 onConfirm={realizarLogout}
-
-                                onCancel={() =>
-                                    setIsModalOpen(false)
-                                }
+                                onCancel={() => setIsModalOpen(false)}
                             />
 
                         </>
+
+                    )}
+
+                    {persistenciaHabilitada && (erro || erroOperacao || configuracaoDeteccao.erro) && (
+
+                        <div role="alert" className="absolute bottom-16 left-2 right-2 bg-red-100 text-red-800 p-3 rounded-xl text-xs z-40">
+
+                            {erroOperacao || erro || configuracaoDeteccao.erro}
+
+                            {erroOperacao && (
+                                <button
+                                    onClick={() => setErroOperacao(null)}
+                                    className="ml-2 underline"
+                                >
+                                    Fechar
+                                </button>
+                            )}
+
+                        </div>
+
                     )}
 
                 </div>
             </main>
         );
     };
-
     if (isMobile) {
         return renderMobile();
     }
