@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Home as HomeIcon, Clock, Search, Bell, User } from 'lucide-react';
 
 interface HomeProps {
