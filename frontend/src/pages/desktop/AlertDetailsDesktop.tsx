@@ -14,7 +14,7 @@ import {
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 
 export interface AlertDetailsData {
-    id?: string;
+    id?: string | number;
     title: string;
     confidence: number | string;
     dateOrTime: string;
