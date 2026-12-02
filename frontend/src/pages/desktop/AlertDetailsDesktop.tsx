@@ -158,7 +158,7 @@ export function AlertDetailsDesktop({
                             className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#2C2747] bg-[#1C1830] text-[#E5E0F5] transition-colors hover:bg-[#25203E] cursor-pointer"
                         >
                             <Bell size={17} />
-                            
+
                         </button>
 
                         {/* ACESSO AO PERFIL */}

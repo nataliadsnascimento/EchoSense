@@ -214,7 +214,7 @@ export function SoundDetectorDesktop({
                                                 </span>
 
                                                 {traduzirSom(som.classe)}
-                                            </span>  
+                                            </span>
 
                                             <span>
                                                 {(som.pontuacao * 100).toFixed(1)}%
