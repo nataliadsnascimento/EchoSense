@@ -20,6 +20,7 @@ import type {
 } from '../services/ambientes';
 
 import { traduzirSom } from '../services/sons';
+import { consultarSonsAmbiente } from '../services/preferenciasSons';
 
 interface Monitoramento {
     ativo: boolean;
@@ -51,6 +52,7 @@ export function usePersistenciaSons(
 
     const [contexto, setContexto] = useState<{
         ambiente: AmbienteResponse;
+        indicesSons: number[] | null;
         chave: string;
         token: string;
     } | null>(null);
@@ -118,8 +120,10 @@ export function usePersistenciaSons(
                     obterToken() !== token
                 ) return;
 
-                const historico =
-                    await listarEventos();
+                const [historico, indicesSons] = await Promise.all([
+                    listarEventos(),
+                    consultarSonsAmbiente(ambiente.id, token!)
+                ]);
 
                 if (
                     cancelado ||
@@ -130,6 +134,7 @@ export function usePersistenciaSons(
 
                 setContexto({
                     ambiente,
+                    indicesSons,
                     chave: chaveAmbiente,
                     token: token!
                 });
@@ -181,7 +186,10 @@ export function usePersistenciaSons(
         ) return;
 
         const melhorResultado =
-            [...monitoramento.resultados]
+            [...monitoramento.resultados].filter(resultado =>
+                contexto.indicesSons === null ||
+                contexto.indicesSons.includes(resultado.indice)
+            )
                 .sort(
                     (a, b) =>
                         b.pontuacao - a.pontuacao

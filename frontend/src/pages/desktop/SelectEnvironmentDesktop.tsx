@@ -1,65 +1,175 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { obterToken } from '../../services/autenticacao';
+import {
+    listarAmbientes,
+    obterOuCriarAmbiente
+} from '../../services/ambientes';
+import {
+    recomendacoesPorAmbiente,
+    consultarSonsAmbiente,
+    salvarSonsAmbiente
+} from '../../services/preferenciasSons';
+import type { TipoAmbiente } from '../../services/preferenciasSons';
 import logoIcon from '../../assets/som.png';
 
 interface Props {
-    onNext: (ambiente: string, outroTexto?: string) => void;
+    onNext: (
+        ambiente: string,
+        outroTexto: string,
+        sons: string[]
+    ) => void;
 }
 
 export function SelectEnvironmentDesktop({ onNext }: Props) {
-    // 1. Incluímos o 'outro' nas opções de ambiente
-    const [ambienteAtivo, setAmbienteAtivo] = useState<'trabalho' | 'casa' | 'rua' | 'outro'>('trabalho');
-    const [nomeOutroAmbiente, setNomeOutroAmbiente] = useState('');
+    const [ambienteAtivo, setAmbienteAtivo] =
+        useState<TipoAmbiente>('trabalho');
 
-    // 2. Sons específicos para cada ambiente (incluindo o personalizado)
-    const recomendacoesPorAmbiente = {
-        trabalho: [
-            { key: 'alarme', label: 'Alarme de incêndio' },
-            { key: 'telefone', label: 'Telefone toscando' },
-            { key: 'impressora', label: 'Impressora concluída' },
-            { key: 'mensagem', label: 'Mensagem recebida' },
-            { key: 'cafe', label: 'Máquina de café pronta' }
-        ],
-        casa: [
-            { key: 'campainha', label: 'Campainha da porta' },
-            { key: 'bebe', label: 'Choro de bebê' },
-            { key: 'panela', label: 'Apito da panela de pressão' },
-            { key: 'microondas', label: 'Aviso do micro-ondas' },
-            { key: 'pet', label: 'Latido ou miado de pet' }
-        ],
-        rua: [
-            { key: 'buzina', label: 'Buzina de carro' },
-            { key: 'sirene', label: 'Sirene de emergência' },
-            { key: 'bicicleta', label: 'Campainha de bicicleta' },
-            { key: 'pedestre', label: 'Sinal sonoro de travessia' }
-        ],
-        outro: [
-            { key: 'geral1', label: 'Som de alerta genérico' },
-            { key: 'geral2', label: 'Voz ou chamada pelo nome' },
-            { key: 'geral3', label: 'Impacto ou barulho forte' }
-        ]
-    };
+    const [nomeOutroAmbiente, setNomeOutroAmbiente] =
+        useState('');
 
-    // Estado para guardar os checkboxes selecionados de cada ambiente
-    const [selecionados, setSelecionados] = useState<Record<string, Record<string, boolean>>>({
-        trabalho: { alarme: true, telefone: true, impressora: true, mensagem: false, cafe: false },
-        casa: { campainha: true, bebe: true, panela: true, microondas: false, pet: false },
-        rua: { buzina: true, sirene: true, bicicleta: false, pedestre: false },
-        outro: { geral1: true, geral2: true, geral3: false }
-    });
+    const [selecionados, setSelecionados] =
+        useState<string[]>([]);
+
+    const [carregadoPara, setCarregadoPara] =
+        useState('');
+
+    const [salvando, setSalvando] =
+        useState(false);
+
+    const [erro, setErro] = useState('');
+    const [tentativa, setTentativa] = useState(0);
+
+    const itensAtuais =
+        recomendacoesPorAmbiente[ambienteAtivo];
+
+    const nomePerfil =
+        ambienteAtivo === 'outro'
+            ? nomeOutroAmbiente.trim()
+            : ambienteAtivo === 'casa'
+                ? 'Casa'
+                : ambienteAtivo === 'rua'
+                    ? 'Rua'
+                    : 'Trabalho';
+
+    const chave = `${ambienteAtivo}:${nomePerfil}`;
+    const pronto = carregadoPara === chave;
+
+    useEffect(() => {
+        let cancelado = false;
+
+        setCarregadoPara('');
+        setErro('');
+
+        const token = obterToken();
+
+        if (!nomePerfil || !token) return;
+
+        async function carregar() {
+            try {
+                const ambientes = await listarAmbientes();
+
+                const existente = ambientes.find(
+                    item =>
+                        item.nomeAmbiente.toLowerCase() ===
+                            nomePerfil.toLowerCase() &&
+                        item.tipoAmbiente.toLowerCase() ===
+                            ambienteAtivo
+                );
+
+                if (cancelado || obterToken() !== token) return;
+
+                const indices = existente
+                    ? await consultarSonsAmbiente(
+                        existente.id, token!
+                    )
+                    : null;
+
+                if (cancelado || obterToken() !== token) return;
+
+                const opcoes =
+                    recomendacoesPorAmbiente[ambienteAtivo];
+
+                setSelecionados(
+                    opcoes.filter(item =>
+                        indices === null
+                            ? item.padrao
+                            : item.indices.some(i =>
+                                indices.includes(i)
+                            )
+                    ).map(item => item.key)
+                );
+
+                setCarregadoPara(chave);
+
+            } catch {
+                if (!cancelado) {
+                    setErro('Não foi possível carregar os sons.');
+                }
+            }
+        }
+
+        void carregar();
+
+        return () => {
+            cancelado = true;
+        };
+
+    }, [ambienteAtivo, nomePerfil, chave, tentativa]);
 
     const toggleCheckbox = (key: string) => {
-        setSelecionados(prev => ({
-            ...prev,
-            [ambienteAtivo]: {
-                ...prev[ambienteAtivo],
-                [key]: !prev[ambienteAtivo]?.[key]
-            }
-        }));
+        if (!pronto || salvando) return;
+
+        setSelecionados(prev =>
+            prev.includes(key)
+                ? prev.filter(item => item !== key)
+                : [...prev, key]
+        );
     };
 
-    const itensAtuais = recomendacoesPorAmbiente[ambienteAtivo];
-    const estadoAtualAmbiente = selecionados[ambienteAtivo] || {};
+    const estadoAtualAmbiente =
+        Object.fromEntries(
+            selecionados.map(key => [key, true])
+        );
 
+    async function continuar() {
+        const token = obterToken();
+
+        if (!token || !pronto || salvando) return;
+
+        setSalvando(true);
+        setErro('');
+
+        try {
+            const opcoes = itensAtuais.filter(item =>
+                selecionados.includes(item.key)
+            );
+
+            const ambiente = await obterOuCriarAmbiente(
+                nomePerfil, ambienteAtivo
+            );
+
+            if (obterToken() !== token) return;
+
+            await salvarSonsAmbiente(
+                ambiente.id,
+                opcoes.flatMap(item => item.indices),
+                token
+            );
+
+            if (obterToken() !== token) return;
+
+            onNext(
+                ambienteAtivo,
+                nomeOutroAmbiente,
+                opcoes.map(item => item.label)
+            );
+
+        } catch {
+            setErro('Não foi possível salvar as preferências.');
+        } finally {
+            setSalvando(false);
+        }
+    }
     return (
         <div className="h-screen w-full flex font-sans overflow-hidden">
 
@@ -117,7 +227,8 @@ export function SelectEnvironmentDesktop({ onNext }: Props) {
                     ].map((tab) => (
                         <button
                             key={tab.id}
-                            onClick={() => setAmbienteAtivo(tab.id as any)}
+                            disabled={salvando}
+onClick={() => setAmbienteAtivo(tab.id as TipoAmbiente)}
                             className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all cursor-pointer truncate ${
                                 ambienteAtivo === tab.id
                                     ? 'bg-[#4A2E7A] text-white shadow-md'
@@ -136,6 +247,8 @@ export function SelectEnvironmentDesktop({ onNext }: Props) {
                             type="text"
                             placeholder="Ex: Na faculdade, No ginásio..."
                             value={nomeOutroAmbiente}
+disabled={salvando}
+maxLength={100}
                             onChange={(e) => setNomeOutroAmbiente(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#4A2E7A] focus:ring-1 focus:ring-[#4A2E7A] bg-gray-50"
                         />
@@ -158,6 +271,7 @@ export function SelectEnvironmentDesktop({ onNext }: Props) {
                                 <input
                                     type="checkbox"
                                     checked={!!estadoAtualAmbiente[item.key]}
+disabled={!pronto || salvando}
                                     onChange={() => toggleCheckbox(item.key)}
                                     className="w-5 h-5 rounded border-gray-300 text-[#4A2E7A] focus:ring-[#4A2E7A] cursor-pointer accent-[#4A2E7A]"
                                 />
@@ -170,11 +284,31 @@ export function SelectEnvironmentDesktop({ onNext }: Props) {
                 </div>
 
                 <div className="max-w-md mx-auto w-full">
-                    <button
-                        onClick={() => onNext(ambienteAtivo, nomeOutroAmbiente)}
+                    {erro && (
+    <div className="mb-3 text-sm text-red-600">
+        {erro}
+        {!pronto && (
+            <button
+                className="ml-2 underline"
+                onClick={() => setTentativa(v => v + 1)}
+            >
+                Tentar novamente
+            </button>
+        )}
+    </div>
+)}
+{!pronto && !erro && (
+    <p className="mb-3 text-sm text-gray-500">
+        {nomePerfil
+            ? 'Carregando preferências...'
+            : 'Informe o nome do ambiente.'}
+    </p>
+)}<button
+                        disabled={!pronto || salvando}
+onClick={() => void continuar()}
                         className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg cursor-pointer"
                     >
-                        Continuar
+                        {salvando ? 'Salvando...' : 'Continuar'}
                     </button>
                 </div>
             </div>

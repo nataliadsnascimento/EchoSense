@@ -203,6 +203,9 @@ export function App() {
         ambienteEscolhido
     );
 
+    const [sonsSelecionados, setSonsSelecionados] =
+        useState<string[]>([]);
+
     // === Persistência dos sons ===
 
     const configuracaoDeteccao =
@@ -678,7 +681,8 @@ export function App() {
                 <SelectEnvironmentDesktop
                     onNext={(
                         ambiente: string,
-                        outroTexto?: string
+                        outroTexto: string,
+                        sons: string[]
                     ) => {
 
                         if (
@@ -694,6 +698,7 @@ export function App() {
                         }
 
                         setAmbienteEscolhido(ambiente);
+                        setSonsSelecionados(sons);
 
                         setNomeOutro(
                             ambiente === 'outro'
@@ -715,6 +720,7 @@ export function App() {
                 <CustomizeEnvironmentDesktop
                     ambienteEscolhido={ambienteEscolhido}
                     nomePersonalizado={nomeOutro}
+                    sonsSelecionados={sonsSelecionados}
 
                     onFinish={() => {
 

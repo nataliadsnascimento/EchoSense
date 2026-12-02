@@ -3,10 +3,11 @@ import logoIcon from '../../assets/som.png';
 interface Props {
     ambienteEscolhido: string;
     nomePersonalizado?: string;
+    sonsSelecionados?: string[];
     onFinish: () => void;
 }
 
-export function CustomizeEnvironmentDesktop({ ambienteEscolhido, nomePersonalizado, onFinish }: Props) {
+export function CustomizeEnvironmentDesktop({ ambienteEscolhido, nomePersonalizado, sonsSelecionados = [], onFinish }: Props) {
 
     // Traduz o ID do ambiente para um título bonito
     const obterNomeAmbiente = () => {
@@ -19,10 +20,11 @@ export function CustomizeEnvironmentDesktop({ ambienteEscolhido, nomePersonaliza
 
     // Descrições dinâmicas baseadas na escolha
     const obterDescricaoSons = () => {
-        if (ambienteEscolhido === 'trabalho') return '3 sons selecionados: Alarme de incêndio, Telefone toscando e Impressora concluída.';
-        if (ambienteEscolhido === 'casa') return '3 sons selecionados: Campainha da porta, Choro de bebê e Apito da panela de pressão.';
-        if (ambienteEscolhido === 'rua') return '2 sons selecionados: Buzina de carro e Sirene de emergência.';
-        return 'Sons personalizados selecionados para o seu monitoramento.';
+        if (sonsSelecionados.length === 0) {
+            return 'Nenhum som selecionado.';
+        }
+
+        return `${sonsSelecionados.length} som(ns) selecionado(s): ${sonsSelecionados.join(', ')}.`;
     };
 
     return (
