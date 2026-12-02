@@ -1,3 +1,4 @@
+import { useConfiguracaoDeteccao } from './hooks/useConfiguracaoDeteccao';
 import { useState, useEffect } from 'react';
 
 import { useMonitoramentoAudio } from './hooks/useMonitoramentoAudio.js';
@@ -204,6 +205,9 @@ export function App() {
 
     // === Persistência dos sons ===
 
+    const configuracaoDeteccao =
+    useConfiguracaoDeteccao();
+
     const persistenciaHabilitada =
         !isMobile &&
         ambienteConfirmado &&
@@ -219,7 +223,8 @@ export function App() {
         monitoramento,
         ambienteAtual,
         tipoAmbiente,
-        persistenciaHabilitada
+        persistenciaHabilitada,
+        configuracaoDeteccao.confiancaMinima
     );
 
     const [idsExcluidos, setIdsExcluidos] =
@@ -869,17 +874,33 @@ export function App() {
 
         if (telaAtual === 'configuracoes') {
 
-            return (
-                <SettingsDesktop
-                    userName={userName}
-                    userEmail={userEmail}
-                    currentEnvironment={ambienteAtual}
+    return (
+        <SettingsDesktop
+            userName={userName}
+            userEmail={userEmail}
+            currentEnvironment={ambienteAtual}
 
-                    onNavigate={navegarDesktop}
-                    onLogout={realizarLogout}
-                />
-            );
-        }
+            confiancaMinima={
+                configuracaoDeteccao.confiancaMinima
+            }
+
+            salvandoConfianca={
+                configuracaoDeteccao.salvando
+            }
+
+            erroConfianca={
+                configuracaoDeteccao.erro
+            }
+
+            onAlterarConfianca={
+                configuracaoDeteccao.alterarConfianca
+            }
+
+            onNavigate={navegarDesktop}
+            onLogout={realizarLogout}
+        />
+    );
+}
 
         // Alertas
         // A integração das notificações permanece pendente.

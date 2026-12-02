@@ -33,7 +33,6 @@ interface Monitoramento {
 
 // Configurações iniciais de persistência
 
-const CONFIANCA_MINIMA = 0.60;
 
 const INTERVALO_REGISTRO = 15000;
 
@@ -41,7 +40,8 @@ export function usePersistenciaSons(
     monitoramento: Monitoramento,
     nomeAmbiente: string,
     tipoAmbiente: string,
-    habilitado: boolean
+    habilitado: boolean,
+    confiancaMinima: number | null
 ) {
 
     const token = obterToken();
@@ -193,8 +193,9 @@ export function usePersistenciaSons(
             !Number.isFinite(
                 melhorResultado.pontuacao
             ) ||
+            confiancaMinima === null ||
             melhorResultado.pontuacao <
-                CONFIANCA_MINIMA ||
+                confiancaMinima / 100 ||
             melhorResultado.pontuacao > 1
         ) return;
 
@@ -316,7 +317,8 @@ export function usePersistenciaSons(
         token,
         chaveAmbiente,
         monitoramento.ativo,
-        monitoramento.resultados
+        monitoramento.resultados,
+        confiancaMinima
     ]);
 
     return {

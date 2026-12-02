@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 
 import {
@@ -21,6 +20,11 @@ interface SettingsDesktopProps {
     currentEnvironment?: string;
     onNavigate?: (pagina: string) => void;
     onLogout?: () => void;
+
+    confiancaMinima?: number | null;
+    salvandoConfianca?: boolean;
+    erroConfianca?: string | null;
+    onAlterarConfianca?: (valor: number) => void;
 }
 
 type ChaveAlerta =
@@ -71,6 +75,7 @@ function Interruptor({
     aoAlterar,
     rotulo
 }: InterruptorProps) {
+
     return (
         <button
             type="button"
@@ -79,12 +84,16 @@ function Interruptor({
             aria-checked={ligado}
             onClick={aoAlterar}
             className={`relative h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
-                ligado ? 'bg-[#6C47FF]' : 'bg-[#2C2747]'
+                ligado
+                    ? 'bg-[#6C47FF]'
+                    : 'bg-[#2C2747]'
             }`}
         >
             <span
                 className={`absolute top-[2px] h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
-                    ligado ? 'left-[18px]' : 'left-[2px]'
+                    ligado
+                        ? 'left-[18px]'
+                        : 'left-[2px]'
                 }`}
             />
         </button>
@@ -96,32 +105,81 @@ export function SettingsDesktop({
     userEmail = '',
     currentEnvironment,
     onNavigate,
-    onLogout
+    onLogout,
+    confiancaMinima = null,
+    salvandoConfianca = false,
+    erroConfianca = null,
+    onAlterarConfianca
 }: SettingsDesktopProps) {
 
-    // Estados apenas para demonstração visual
-    const sensibilidades = ['Baixa', 'Média', 'Alta'];
-    const confiancas = [50, 60, 70, 80, 90];
+    const sensibilidades = [
+        'Baixa',
+        'Média',
+        'Alta'
+    ];
 
-    const [indiceSensibilidade, setIndiceSensibilidade] = useState(1);
-    const [indiceConfianca, setIndiceConfianca] = useState(2);
+    const confiancas = [
+        50,
+        60,
+        70,
+        80,
+        90
+    ];
 
-    const [sincronizacao, setSincronizacao] = useState(true);
+    // Sensibilidade ainda pendente de integração
 
-    const [alertas, setAlertas] = useState<Record<ChaveAlerta, boolean>>({
-        flash: true,
-        vibracao: true,
-        piscarTela: true,
-        piscarTelaExtra: true
-    });
+    const [
+        indiceSensibilidade,
+        setIndiceSensibilidade
+    ] = useState(1);
 
-    const [aviso, setAviso] = useState('');
+    // Sincronização ainda pendente de integração
+
+    const [
+        sincronizacao,
+        setSincronizacao
+    ] = useState(true);
+
+    // Preferências de alertas ainda locais
+
+    const [alertas, setAlertas] =
+        useState<Record<ChaveAlerta, boolean>>({
+            flash: true,
+            vibracao: true,
+            piscarTela: true,
+            piscarTelaExtra: true
+        });
+
+    const [aviso, setAviso] =
+        useState('');
 
     function alterarAlerta(id: ChaveAlerta) {
-        setAlertas((anteriores) => ({
+
+        setAlertas(anteriores => ({
             ...anteriores,
             [id]: !anteriores[id]
         }));
+    }
+
+    // Alterar confiança mínima real
+
+    function alterarConfianca() {
+
+        if (
+            confiancaMinima === null ||
+            salvandoConfianca ||
+            !onAlterarConfianca
+        ) return;
+
+        const indice =
+            confiancas.indexOf(confiancaMinima);
+
+        const proximoValor =
+            confiancas[
+                (indice + 1) % confiancas.length
+            ];
+
+        onAlterarConfianca(proximoValor);
     }
 
     return (
@@ -136,6 +194,7 @@ export function SettingsDesktop({
                 <header className="flex min-h-[94px] flex-wrap items-center justify-between gap-4 border-b border-[#25213D] bg-[#161324] px-8 py-5 lg:px-10">
 
                     <div>
+
                         <h1 className="text-2xl font-semibold tracking-tight text-white">
                             Configurações
                         </h1>
@@ -143,6 +202,7 @@ export function SettingsDesktop({
                         <p className="mt-1 text-xs text-[#B4AEC9]">
                             Personalize como o EchoSense detecta e avisa
                         </p>
+
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -154,16 +214,22 @@ export function SettingsDesktop({
                             <House size={16} />
 
                             <div className="text-[10px] leading-tight">
+
                                 <div className="text-[#B4A7DC]">
                                     Ambiente atual
                                 </div>
 
                                 <div className="font-semibold text-white">
-                                    {currentEnvironment?.trim() || 'Casa'}
+
+                                    {currentEnvironment?.trim() ||
+                                        'Não selecionado'}
+
                                 </div>
+
                             </div>
 
                             <ChevronDown size={14} />
+
                         </div>
 
                         {/* NOTIFICAÇÕES */}
@@ -171,12 +237,15 @@ export function SettingsDesktop({
                         <button
                             type="button"
                             aria-label="Notificações"
-                            onClick={() => onNavigate?.('alertas')}
+
+                            onClick={() =>
+                                onNavigate?.('alertas')
+                            }
+
                             className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#2C2747] bg-[#1C1830] text-[#E5E0F5] transition-colors hover:bg-[#25203E] cursor-pointer"
                         >
                             <Bell size={17} />
 
-                            <span className="absolute right-[7px] top-[6px] h-1.5 w-1.5 rounded-full bg-[#E95767]" />
                         </button>
 
                         {/* BOTÃO PARA ABRIR PERFIL */}
@@ -184,24 +253,36 @@ export function SettingsDesktop({
                         <button
                             type="button"
                             aria-label="Abrir meu perfil"
-                            onClick={() => onNavigate?.('perfil')}
+
+                            onClick={() =>
+                                onNavigate?.('perfil')
+                            }
+
                             className="flex items-center gap-2 rounded-xl px-2 py-2 transition-colors hover:bg-[#25203E] cursor-pointer"
                         >
 
                             <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
+
                                 <UserRound size={16} />
+
                             </span>
 
                             <span className="max-w-24 truncate text-xs text-[#F3F1F8]">
-                                {(userName.trim() || 'Usuário').split(' ')[0]}
+
+                                {(userName.trim() ||
+                                    'Usuário').split(' ')[0]}
+
                             </span>
 
                             <ChevronDown
                                 size={13}
                                 className="text-[#B4AEC9]"
                             />
+
                         </button>
+
                     </div>
+
                 </header>
 
                 {/* PAINÉIS */}
@@ -222,45 +303,85 @@ export function SettingsDesktop({
 
                             <button
                                 type="button"
+
                                 onClick={() =>
                                     setIndiceSensibilidade(
                                         (indiceSensibilidade + 1) %
                                         sensibilidades.length
                                     )
                                 }
+
                                 className="flex w-full items-center justify-between border-b border-[#25213D] py-5 text-left text-sm text-white transition-colors hover:text-[#B79CFF] cursor-pointer"
                             >
+
                                 <span className="font-medium">
                                     Sensibilidade de detecção
                                 </span>
 
                                 <span className="flex items-center gap-3 text-xs text-[#B4AEC9]">
+
                                     {sensibilidades[indiceSensibilidade]}
+
                                     <ChevronRight size={17} />
+
                                 </span>
+
                             </button>
 
-                            {/* CONFIANÇA MÍNIMA */}
+                            {/* CONFIANÇA MÍNIMA REAL */}
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    setIndiceConfianca(
-                                        (indiceConfianca + 1) %
-                                        confiancas.length
-                                    )
+
+                                disabled={
+                                    salvandoConfianca ||
+                                    confiancaMinima === null ||
+                                    !onAlterarConfianca
                                 }
-                                className="flex w-full items-center justify-between border-b border-[#25213D] py-5 text-left text-sm text-white transition-colors hover:text-[#B79CFF] cursor-pointer"
+
+                                onClick={alterarConfianca}
+
+                                className="flex w-full items-center justify-between border-b border-[#25213D] py-5 text-left text-sm text-white transition-colors hover:text-[#B79CFF] cursor-pointer disabled:opacity-50"
                             >
+
                                 <span className="font-medium">
                                     Confiança mínima
                                 </span>
 
                                 <span className="flex items-center gap-3 text-xs text-[#B4AEC9]">
-                                    {confiancas[indiceConfianca]}%
+
+                                    {salvandoConfianca
+                                        ? 'Salvando...'
+
+                                        : confiancaMinima === null
+
+                                            ? erroConfianca
+                                                ? 'Indisponível'
+                                                : 'Carregando...'
+
+                                            : `${confiancaMinima}%`
+                                    }
+
                                     <ChevronRight size={17} />
+
                                 </span>
+
                             </button>
+
+                            {/* ERRO DE CONFIGURAÇÃO */}
+
+                            {erroConfianca && (
+
+                                <p
+                                    role="alert"
+                                    className="mt-2 text-xs text-red-400"
+                                >
+
+                                    {erroConfianca}
+
+                                </p>
+
+                            )}
 
                             {/* OUTROS */}
 
@@ -271,18 +392,25 @@ export function SettingsDesktop({
                             <div className="flex items-center gap-3">
 
                                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
+
                                     <Cloud size={19} />
+
                                 </div>
 
-                                {/* BOTÃO PARA ABRIR SINCRONIZAÇÃO OFFLINE */}
+                                {/* SINCRONIZAÇÃO OFFLINE */}
 
                                 <button
                                     type="button"
+
                                     onClick={() =>
-                                        onNavigate?.('sincronizacao-offline')
+                                        onNavigate?.(
+                                            'sincronizacao-offline'
+                                        )
                                     }
+
                                     className="min-w-0 flex-1 text-left cursor-pointer"
                                 >
+
                                     <p className="text-sm font-medium text-white transition-colors hover:text-[#B79CFF]">
                                         Sincronização automática
                                     </p>
@@ -290,18 +418,25 @@ export function SettingsDesktop({
                                     <p className="mt-0.5 text-[11px] text-[#B4AEC9]">
                                         Enviar eventos ao restaurar a conexão
                                     </p>
+
                                 </button>
 
-                                {/* INTERRUPTOR INDEPENDENTE */}
-
                                 <Interruptor
+
                                     ligado={sincronizacao}
+
                                     aoAlterar={() =>
-                                        setSincronizacao(!sincronizacao)
+                                        setSincronizacao(
+                                            !sincronizacao
+                                        )
                                     }
+
                                     rotulo="Sincronização automática"
+
                                 />
+
                             </div>
+
                         </section>
 
                         {/* ALERTAS E DISPOSITIVOS */}
@@ -328,7 +463,9 @@ export function SettingsDesktop({
                                     >
 
                                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
+
                                             <Icone size={18} />
+
                                         </div>
 
                                         <div className="min-w-0 flex-1">
@@ -336,27 +473,41 @@ export function SettingsDesktop({
                                             <div className="flex flex-wrap items-center gap-2">
 
                                                 <span className="text-sm font-medium">
+
                                                     {titulo}
+
                                                 </span>
 
                                                 <span className="rounded-md border border-[#352C57] bg-[#241E3B] px-1.5 py-0.5 text-[10px] font-medium text-[#C4B2FF]">
+
                                                     {etiqueta}
+
                                                 </span>
+
                                             </div>
 
                                             <p className="mt-0.5 text-[11px] text-[#B4AEC9]">
+
                                                 {descricao}
+
                                             </p>
+
                                         </div>
 
                                         <Interruptor
+
                                             ligado={alertas[id]}
+
                                             aoAlterar={() =>
                                                 alterarAlerta(id)
                                             }
+
                                             rotulo={`Ativar ${titulo}`}
+
                                         />
+
                                     </div>
+
                                 ))}
 
                             </div>
@@ -367,39 +518,59 @@ export function SettingsDesktop({
 
                                 <button
                                     type="button"
+
                                     onClick={() =>
                                         setAviso(
-                                            'Modo de demonstração: os alertas reais serão integrados posteriormente.'
+                                            'A integração dos alertas ainda está pendente.'
                                         )
                                     }
+
                                     className="w-full rounded-xl border border-[#2C2747] bg-[#1C1830] px-4 py-3 text-xs font-semibold text-white transition-colors hover:border-[#7A5AF8] hover:bg-[#25203E] cursor-pointer"
                                 >
+
                                     Testar alertas
+
                                 </button>
 
                                 {aviso && (
+
                                     <p
                                         role="status"
                                         className="mt-2 text-center text-xs text-[#C4B2FF]"
                                     >
+
                                         {aviso}
+
                                     </p>
+
                                 )}
+
                             </div>
+
                         </section>
+
                     </div>
+
                 </main>
+
             </div>
 
             {/* BARRA LATERAL */}
 
             <SidebarDesktop
+
                 activeTab="configuracoes"
+
                 userName={userName}
+
                 userEmail={userEmail}
+
                 onNavigate={onNavigate}
+
                 onLogout={onLogout}
+
             />
+
         </div>
     );
 }
