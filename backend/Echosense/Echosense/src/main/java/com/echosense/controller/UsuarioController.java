@@ -5,6 +5,8 @@ import com.echosense.model.Usuario;
 import com.echosense.service.UsuarioService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -14,6 +16,25 @@ public class UsuarioController {
 
     public UsuarioController(UsuarioService usuarioService) {
         this.usuarioService = usuarioService;
+    }
+
+    // Recuperar os dados do usuário autenticado
+    @GetMapping("/me")
+    public ResponseEntity<DadosUsuarioResponse> buscarUsuarioAutenticado(
+            @AuthenticationPrincipal Usuario usuario) {
+
+        if (usuario == null) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .build();
+        }
+
+        Usuario usuarioAtualizado =
+                usuarioService.buscarPorId(usuario.getId());
+
+        return ResponseEntity.ok(
+                converterParaDTO(usuarioAtualizado)
+        );
     }
 
     @GetMapping("/{id}")
@@ -37,12 +58,16 @@ public class UsuarioController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletarUsuario(@PathVariable Long id) {
+    public ResponseEntity<Void> deletarUsuario(
+            @PathVariable Long id) {
+
         usuarioService.deletarUsuario(id);
+
         return ResponseEntity.noContent().build();
     }
 
     private DadosUsuarioResponse converterParaDTO(Usuario usuario) {
+
         return new DadosUsuarioResponse(
                 usuario.getId(),
                 usuario.getNome(),
