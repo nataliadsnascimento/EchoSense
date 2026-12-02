@@ -1,5 +1,5 @@
 import { useConfiguracaoDeteccao } from './hooks/useConfiguracaoDeteccao';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 import { useMonitoramentoAudio } from './hooks/useMonitoramentoAudio.js';
 import { usePersistenciaSons } from './hooks/usePersistenciaSons';
@@ -273,11 +273,80 @@ export function App() {
     // === Alertas ===
 
     const [alertaAtivo, setAlertaAtivo] = useState<{
+        id?: number;
+        environment?: string;
         soundName: string;
         confidence: string;
         time: string;
         icon?: string;
     } | null>(null);
+
+    const eventosVistos = useRef<{
+        chave: string;
+        ids: Set<number>;
+    } | null>(null);
+
+    useEffect(() => {
+
+        const token = obterToken();
+
+        if (
+            !persistenciaHabilitada ||
+            carregando ||
+            !ambiente ||
+            !token ||
+            ambiente.nomeAmbiente !== ambienteAtual
+        ) {
+            eventosVistos.current = null;
+            return;
+        }
+
+        const chave = `${token}:${ambiente.id}`;
+
+        if (eventosVistos.current?.chave !== chave) {
+
+            eventosVistos.current = {
+                chave,
+                ids: new Set(eventos.map(evento => evento.id))
+            };
+
+            return;
+        }
+
+        const vistos = eventosVistos.current.ids;
+
+        const novos = eventos.filter(
+            evento => !vistos.has(evento.id)
+        );
+
+        novos.forEach(evento => vistos.add(evento.id));
+
+        if (!monitoramento.ativo || isMobile) return;
+
+        const novo = novos.find(
+            evento => evento.ambiente.id === ambiente.id
+        );
+
+        if (!novo) return;
+
+        setAlertaAtivo(anterior => anterior ?? {
+            id: novo.id,
+            soundName: novo.tipoSom.nomeSom,
+            confidence: `${Math.round(novo.confianca)}%`,
+            time: formatarDataHora(novo.dataHora),
+            environment: novo.ambiente.nomeAmbiente,
+            icon: getSoundIcon(novo.tipoSom.nomeSom)
+        });
+
+    }, [
+        eventos,
+        ambiente,
+        ambienteAtual,
+        carregando,
+        persistenciaHabilitada,
+        monitoramento.ativo,
+        isMobile
+    ]);
 
     // === Menu e modal ===
 
@@ -386,39 +455,41 @@ export function App() {
 
     // === Trocar ambiente ===
 
-    const alterarAmbiente = async (novoAmbiente: string) => {
-
-        const nome = novoAmbiente.trim();
-
-        if (!nome || nome === ambienteAtual) return;
+    const configurarAmbiente = async (
+        novoAmbiente: string = ambienteAtual
+    ) => {
 
         const token = obterToken();
 
+        if (!token) return;
+
         try {
-
-            // Impedir que resultados do ambiente anterior
-            // sejam associados ao novo ambiente.
-
             await monitoramento.parar();
 
             if (obterToken() !== token) return;
 
-            const tipo = obterTipoAmbiente(nome);
+            const tipo = novoAmbiente === ambienteAtual
+                ? tipoAmbiente
+                : obterTipoAmbiente(novoAmbiente);
 
+            setAmbienteConfirmado(false);
+            setAlertaAtivo(null);
+            setSonsSelecionados([]);
             setAmbienteEscolhido(tipo);
+            setNomeOutro(tipo === 'outro' ? novoAmbiente : '');
 
-            setNomeOutro(
-                tipo === 'outro' ? nome : ''
-            );
+            setTelaAtual('select-env');
 
         } catch {
-
-            setErroOperacao(
-                'Não foi possível trocar o ambiente.'
-            );
+            setErroOperacao('Não foi possível trocar o ambiente.');
         }
     };
 
+    const alterarAmbiente = (nome: string) => {
+        if (nome.trim() && nome !== ambienteAtual) {
+            void configurarAmbiente(nome);
+        }
+    };
     // === Excluir evento real ===
 
     const excluirEventoSelecionado = async () => {
@@ -591,10 +662,11 @@ export function App() {
                     onViewDetails={() => {
 
                         setDetalhesAlertaDesktop({
+                            id: alertaAtivo.id,
                             title: alertaAtivo.soundName,
                             confidence: alertaAtivo.confidence,
                             dateOrTime: alertaAtivo.time,
-                            environment: ambienteAtual
+                            environment: alertaAtivo.environment || ambienteAtual
                         });
 
                         setAlertaAtivo(null);
@@ -679,6 +751,8 @@ export function App() {
 
             return (
                 <SelectEnvironmentDesktop
+                    ambienteInicial={tipoAmbiente}
+                    nomeInicial={nomeOutro}
                     onNext={(
                         ambiente: string,
                         outroTexto: string,
@@ -771,6 +845,7 @@ export function App() {
 
             return (
                 <AdvancedAnalysisDesktop
+                    eventos={eventosVisiveis}
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
@@ -882,6 +957,7 @@ export function App() {
 
     return (
         <SettingsDesktop
+            onConfigurarAmbiente={() => void configurarAmbiente()}
             userName={userName}
             userEmail={userEmail}
             currentEnvironment={ambienteAtual}

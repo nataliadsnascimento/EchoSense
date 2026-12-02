@@ -15,6 +15,7 @@ import {
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 
 interface SettingsDesktopProps {
+    onConfigurarAmbiente?: () => void;
     userName?: string;
     userEmail?: string;
     currentEnvironment?: string;
@@ -101,6 +102,7 @@ function Interruptor({
 }
 
 export function SettingsDesktop({
+    onConfigurarAmbiente,
     userName = '',
     userEmail = '',
     currentEnvironment,
@@ -112,11 +114,7 @@ export function SettingsDesktop({
     onAlterarConfianca
 }: SettingsDesktopProps) {
 
-    const sensibilidades = [
-        'Baixa',
-        'Média',
-        'Alta'
-    ];
+
 
     const confiancas = [
         50,
@@ -128,10 +126,7 @@ export function SettingsDesktop({
 
     // Sensibilidade ainda pendente de integração
 
-    const [
-        indiceSensibilidade,
-        setIndiceSensibilidade
-    ] = useState(1);
+
 
     // Sincronização ainda pendente de integração
 
@@ -299,36 +294,22 @@ export function SettingsDesktop({
                                 Geral
                             </h2>
 
-                            {/* SENSIBILIDADE */}
-
                             <button
                                 type="button"
-
-                                onClick={() =>
-                                    setIndiceSensibilidade(
-                                        (indiceSensibilidade + 1) %
-                                        sensibilidades.length
-                                    )
-                                }
-
-                                className="flex w-full items-center justify-between border-b border-[#25213D] py-5 text-left text-sm text-white transition-colors hover:text-[#B79CFF] cursor-pointer"
+                                onClick={onConfigurarAmbiente}
+                                className="flex w-full items-center justify-between border-b border-[#25213D] py-5 text-left text-sm text-white cursor-pointer"
                             >
-
-                                <span className="font-medium">
-                                    Sensibilidade de detecção
-                                </span>
-
-                                <span className="flex items-center gap-3 text-xs text-[#B4AEC9]">
-
-                                    {sensibilidades[indiceSensibilidade]}
-
-                                    <ChevronRight size={17} />
-
-                                </span>
-
+                                <span>Configurar ambiente e sons</span>
+                                <ChevronRight size={17} />
                             </button>
 
-                            {/* CONFIANÇA MÍNIMA REAL */}
+                            <div className="border-b border-[#25213D] py-5 text-sm">
+                                <span>Sensibilidade de detecção</span>
+                                <p className="mt-2 text-xs text-[#B4AEC9]">
+                                    Ajuste a confiança mínima para controlar o registro dos sons.
+                                </p>
+                            </div>
+{/* CONFIANÇA MÍNIMA REAL */}
 
                             <button
                                 type="button"

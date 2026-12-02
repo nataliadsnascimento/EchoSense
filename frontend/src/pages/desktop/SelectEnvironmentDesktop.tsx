@@ -13,6 +13,8 @@ import type { TipoAmbiente } from '../../services/preferenciasSons';
 import logoIcon from '../../assets/som.png';
 
 interface Props {
+    ambienteInicial?: string;
+    nomeInicial?: string;
     onNext: (
         ambiente: string,
         outroTexto: string,
@@ -20,12 +22,22 @@ interface Props {
     ) => void;
 }
 
-export function SelectEnvironmentDesktop({ onNext }: Props) {
+export function SelectEnvironmentDesktop({
+    onNext,
+    ambienteInicial = 'trabalho',
+    nomeInicial = ''
+}: Props) {
     const [ambienteAtivo, setAmbienteAtivo] =
-        useState<TipoAmbiente>('trabalho');
+        useState<TipoAmbiente>(
+            ambienteInicial === 'casa' ||
+            ambienteInicial === 'rua' ||
+            ambienteInicial === 'trabalho'
+                ? ambienteInicial
+                : 'outro'
+        );
 
     const [nomeOutroAmbiente, setNomeOutroAmbiente] =
-        useState('');
+        useState(nomeInicial);
 
     const [selecionados, setSelecionados] =
         useState<string[]>([]);
