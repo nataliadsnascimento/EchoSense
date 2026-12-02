@@ -13,11 +13,19 @@ interface DadosCadastro {
 }
 
 interface DadosTokenJWT {
-    token?: string;
-    tokenJWT?: string;
+    token: string;
+}
+
+export interface UsuarioAutenticado {
+    id: number;
+    nome: string;
+    sobrenome: string;
+    email: string;
 }
 
 let tokenSessao: string | null = null;
+
+let usuarioSessao: UsuarioAutenticado | null = null;
 
 // Cadastro de usuário
 
@@ -34,13 +42,13 @@ export async function cadastrarUsuario(
     );
 }
 
-// Login
+// Login e recuperação dos dados do usuário
 
 export async function realizarLogin(
     dados: DadosLogin
 ): Promise<string> {
 
-    tokenSessao = null;
+    encerrarSessao();
 
     const resposta = await requisicaoApi<DadosTokenJWT>(
         '/auth/login',
@@ -50,7 +58,7 @@ export async function realizarLogin(
         }
     );
 
-    const token = resposta.token ?? resposta.tokenJWT;
+    const token = resposta?.token;
 
     if (typeof token !== 'string' || !token.trim()) {
         throw new Error(
@@ -58,7 +66,22 @@ export async function realizarLogin(
         );
     }
 
+    const usuario = await requisicaoApi<UsuarioAutenticado>(
+        '/api/usuarios/me',
+        {
+            method: 'GET'
+        },
+        token
+    );
+
+    if (!usuario || !Number.isInteger(usuario.id)) {
+        throw new Error(
+            'Não foi possível recuperar os dados do usuário.'
+        );
+    }
+
     tokenSessao = token;
+    usuarioSessao = usuario;
 
     return token;
 }
@@ -69,14 +92,35 @@ export function obterToken(): string | null {
     return tokenSessao;
 }
 
+// Recuperar usuário autenticado
+
+export function obterUsuario(): UsuarioAutenticado | null {
+    return usuarioSessao;
+}
+
+// Recuperar nome completo
+
+export function obterNomeCompleto(): string {
+
+    if (!usuarioSessao) {
+        return '';
+    }
+
+    return [
+        usuarioSessao.nome,
+        usuarioSessao.sobrenome
+    ].filter(Boolean).join(' ');
+}
+
 // Verificar autenticação
 
 export function estaAutenticado(): boolean {
-    return Boolean(tokenSessao);
+    return Boolean(tokenSessao && usuarioSessao);
 }
 
 // Logout
 
 export function encerrarSessao(): void {
     tokenSessao = null;
+    usuarioSessao = null;
 }
