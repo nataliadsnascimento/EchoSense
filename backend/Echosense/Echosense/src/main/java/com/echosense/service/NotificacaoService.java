@@ -1,4 +1,3 @@
-
 package com.echosense.service;
 
 import com.echosense.dto.NotificacaoRequestDto;
@@ -36,7 +35,27 @@ public class NotificacaoService {
                         "Evento sonoro não encontrado"
                 ));
 
-        if (notificacaoRepository.existsByEventoSonoroId(dto.idEvento())) {
+        return salvar(evento, dto.titulo(), dto.mensagem());
+    }
+
+    // Chamado pelo EventoSonoroService logo depois de salvar o evento
+    @Transactional
+    public Notificacao criarParaEvento(EventoSonoro evento) {
+
+        String nomeSom = evento.getTipoSom().getNomeSom();
+        String nomeAmbiente = evento.getAmbiente().getNomeAmbiente();
+
+        String titulo = "Som detectado: " + nomeSom;
+
+        String mensagem = "Foi detectado um som do tipo " + nomeSom
+                + " no ambiente " + nomeAmbiente + ".";
+
+        return salvar(evento, titulo, mensagem);
+    }
+
+    private Notificacao salvar(EventoSonoro evento, String titulo, String mensagem) {
+
+        if (notificacaoRepository.existsByEventoSonoroId(evento.getId())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Este evento já possui uma notificação"
@@ -45,8 +64,8 @@ public class NotificacaoService {
 
         Notificacao notificacao = new Notificacao();
         notificacao.setEventoSonoro(evento);
-        notificacao.setTitulo(dto.titulo());
-        notificacao.setMensagem(dto.mensagem());
+        notificacao.setTitulo(titulo);
+        notificacao.setMensagem(mensagem);
         notificacao.setVisualizada(false);
 
         return notificacaoRepository.save(notificacao);

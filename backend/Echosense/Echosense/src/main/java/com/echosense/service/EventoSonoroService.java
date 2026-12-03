@@ -1,4 +1,3 @@
-
 package com.echosense.service;
 
 import com.echosense.dto.EventoSonoroRequestDto;
@@ -6,12 +5,16 @@ import com.echosense.model.Ambiente;
 import com.echosense.model.EventoSonoro;
 import com.echosense.model.FeedbackEvento;
 import com.echosense.model.TipoSom;
+import com.echosense.model.Usuario;
 import com.echosense.repository.AmbienteRepository;
 import com.echosense.repository.EventoSonoroRepository;
 import com.echosense.repository.TipoSomRepository;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -21,15 +24,37 @@ public class EventoSonoroService {
     private final EventoSonoroRepository eventoSonoroRepository;
     private final TipoSomRepository tipoSomRepository;
     private final AmbienteRepository ambienteRepository;
+    private final NotificacaoService notificacaoService;
 
     public EventoSonoroService(
             EventoSonoroRepository eventoSonoroRepository,
             TipoSomRepository tipoSomRepository,
-            AmbienteRepository ambienteRepository) {
+            AmbienteRepository ambienteRepository,
+            NotificacaoService notificacaoService) {
 
         this.eventoSonoroRepository = eventoSonoroRepository;
         this.tipoSomRepository = tipoSomRepository;
         this.ambienteRepository = ambienteRepository;
+        this.notificacaoService = notificacaoService;
+    }
+
+
+    private Usuario obterUsuarioAutenticado() {
+
+        var autenticacao = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (autenticacao == null ||
+                !(autenticacao.getPrincipal() instanceof Usuario usuario)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuário não autenticado"
+            );
+        }
+
+        return usuario;
     }
 
     @Transactional
@@ -52,7 +77,11 @@ public class EventoSonoroService {
 
         evento.setAmbiente(ambiente);
 
-        evento.setUsuario(ambiente.getUsuario());
+        Usuario usuario = ambiente.isPadrao()
+                ? obterUsuarioAutenticado()
+                : ambiente.getUsuario();
+
+        evento.setUsuario(usuario);
 
         String nomeSom = dto.tipoSom();
 
@@ -67,7 +96,11 @@ public class EventoSonoroService {
 
         evento.setTipoSom(tipo);
 
-        return eventoSonoroRepository.save(evento);
+        EventoSonoro salvo = eventoSonoroRepository.save(evento);
+
+        notificacaoService.criarParaEvento(salvo);
+
+        return salvo;
     }
 
     @Transactional(readOnly = true)
