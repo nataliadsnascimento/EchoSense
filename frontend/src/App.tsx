@@ -207,6 +207,7 @@ export function App() {
         pendentesSincronizacao,
         itensPendentesSincronizacao,
         sincronizarAgora,
+        idsAlertaveis,
         carregando,
         erro
     } = usePersistenciaSons(
@@ -337,7 +338,11 @@ export function App() {
         if (!monitoramento.ativo) return;
 
         const novo = novos.find(
-            evento => evento.ambiente?.id === ambiente.id
+            evento =>
+                idsAlertaveis.has(evento.id) &&
+                evento.ambiente?.id === ambiente.id &&
+                configuracaoDeteccao.confiancaMinima !== null &&
+                evento.confianca >= configuracaoDeteccao.confiancaMinima
         );
 
         if (!novo) return;
@@ -355,11 +360,13 @@ export function App() {
 
     }, [
         eventos,
+        idsAlertaveis,
         ambiente,
         ambienteAtual,
         carregando,
         persistenciaHabilitada,
         monitoramento.ativo,
+        configuracaoDeteccao.confiancaMinima,
         isMobile
     ]);
 
@@ -811,6 +818,21 @@ export function App() {
 
             return (
                 <HomeDesktop
+                    alerts={eventosVisiveis
+                        .filter(evento =>
+                            configuracaoDeteccao.confiancaMinima !== null &&
+                            evento.confianca >= configuracaoDeteccao.confiancaMinima &&
+                            evento.ambiente?.id === ambiente?.id
+                        )
+                        .sort((a, b) => b.id - a.id)
+                        .slice(0, 5)
+                        .map(evento => ({
+                            id: String(evento.id),
+                            sound: evento.tipoSom.nomeSom,
+                            time: formatarDataHora(evento.dataHora),
+                            confidence: `${Math.round(evento.confianca)}%`,
+                            level: 'Não classificado' as const
+                        }))}
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
