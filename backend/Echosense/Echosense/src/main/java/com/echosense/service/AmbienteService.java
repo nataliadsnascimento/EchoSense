@@ -1,17 +1,19 @@
 package com.echosense.service;
 
+import com.echosense.dto.AmbienteRequestDto;
 import com.echosense.model.Ambiente;
-import com.echosense.model.Usuario;
 import com.echosense.model.ConfiguracaoUsuario;
+import com.echosense.model.Usuario;
 import com.echosense.repository.AmbienteRepository;
 import com.echosense.repository.ConfiguracaoUsuarioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -20,9 +22,7 @@ import java.util.Objects;
 public class AmbienteService {
 
     private final AmbienteRepository ambienteRepository;
-
     private final ConfiguracaoUsuarioRepository configuracaoRepository;
-
     private final EntityManager entityManager;
 
     public AmbienteService(
@@ -109,11 +109,17 @@ public class AmbienteService {
         return ambiente;
     }
 
+    private void validarDto(AmbienteRequestDto dto) {
 
-    private void validarAmbiente(Ambiente ambiente) {
+        if (dto == null) {
 
-        if (ambiente.getNomeAmbiente() == null ||
-                ambiente.getNomeAmbiente().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Dados do ambiente são obrigatórios"
+            );
+        }
+
+        if (dto.nomeAmbiente() == null || dto.nomeAmbiente().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -121,8 +127,7 @@ public class AmbienteService {
             );
         }
 
-        if (ambiente.getTipoAmbiente() == null ||
-                ambiente.getTipoAmbiente().toString().isBlank()) {
+        if (dto.tipoAmbiente() == null || dto.tipoAmbiente().toString().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -131,9 +136,9 @@ public class AmbienteService {
         }
     }
 
-    public Ambiente criarAmbiente(Ambiente ambiente) {
+    public Ambiente criarAmbiente(AmbienteRequestDto dto) {
 
-        validarAmbiente(ambiente);
+        validarDto(dto);
 
         Usuario autenticado = obterUsuarioAutenticado();
 
@@ -151,9 +156,7 @@ public class AmbienteService {
             );
         }
 
-        String nome = ambiente.getNomeAmbiente().trim();
-
-        // Evitar ambientes duplicados
+        String nome = dto.nomeAmbiente().trim();
 
         var ambienteExistente = ambienteRepository
                 .findByUsuarioId(usuario.getId())
@@ -162,7 +165,7 @@ public class AmbienteService {
                         item.getNomeAmbiente().equalsIgnoreCase(nome) &&
                                 Objects.equals(
                                         item.getTipoAmbiente(),
-                                        ambiente.getTipoAmbiente()
+                                        dto.tipoAmbiente()
                                 )
                 )
                 .findFirst();
@@ -184,41 +187,26 @@ public class AmbienteService {
                             return configuracaoRepository.save(nova);
                         });
 
-
         Ambiente novoAmbiente = new Ambiente();
-
         novoAmbiente.setNomeAmbiente(nome);
-
-        novoAmbiente.setTipoAmbiente(
-                ambiente.getTipoAmbiente()
-        );
-
+        novoAmbiente.setTipoAmbiente(dto.tipoAmbiente());
         novoAmbiente.setUsuario(usuario);
-
         novoAmbiente.setConfiguracao(configuracao);
 
         return ambienteRepository.save(novoAmbiente);
     }
 
-    public Ambiente atualizarAmbiente(
-            Long id,
-            Ambiente ambienteAtualizado) {
+    public Ambiente atualizarAmbiente(Long id, AmbienteRequestDto dto) {
 
-        validarAmbiente(ambienteAtualizado);
+        validarDto(dto);
 
         Ambiente ambiente = buscarEditavel(id);
 
-        ambiente.setNomeAmbiente(
-                ambienteAtualizado.getNomeAmbiente().trim()
-        );
-
-        ambiente.setTipoAmbiente(
-                ambienteAtualizado.getTipoAmbiente()
-        );
+        ambiente.setNomeAmbiente(dto.nomeAmbiente().trim());
+        ambiente.setTipoAmbiente(dto.tipoAmbiente());
 
         return ambienteRepository.save(ambiente);
     }
-
 
     public void deletarAmbiente(Long id) {
 
