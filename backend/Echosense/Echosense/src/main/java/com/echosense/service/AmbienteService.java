@@ -1,116 +1,229 @@
 package com.echosense.service;
 
-import com.echosense.dto.AmbienteRequestDto;
 import com.echosense.model.Ambiente;
-import com.echosense.model.ConfiguracaoUsuario;
 import com.echosense.model.Usuario;
+import com.echosense.model.ConfiguracaoUsuario;
 import com.echosense.repository.AmbienteRepository;
 import com.echosense.repository.ConfiguracaoUsuarioRepository;
-import com.echosense.repository.UsuarioRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Objects;
 
 @Service
+@Transactional
 public class AmbienteService {
 
     private final AmbienteRepository ambienteRepository;
-    private final UsuarioRepository usuarioRepository;
+
     private final ConfiguracaoUsuarioRepository configuracaoRepository;
+
+    private final EntityManager entityManager;
 
     public AmbienteService(
             AmbienteRepository ambienteRepository,
-            UsuarioRepository usuarioRepository,
-            ConfiguracaoUsuarioRepository configuracaoRepository) {
+            ConfiguracaoUsuarioRepository configuracaoRepository,
+            EntityManager entityManager) {
 
         this.ambienteRepository = ambienteRepository;
-        this.usuarioRepository = usuarioRepository;
         this.configuracaoRepository = configuracaoRepository;
+        this.entityManager = entityManager;
     }
 
+    private Usuario obterUsuarioAutenticado() {
+
+        var autenticacao = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (autenticacao == null ||
+                !(autenticacao.getPrincipal() instanceof Usuario usuario)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuário não autenticado"
+            );
+        }
+
+        return usuario;
+    }
+
+    @Transactional(readOnly = true)
     public List<Ambiente> listarPorUsuario(Long usuarioId) {
-        return ambienteRepository.findByUsuarioId(usuarioId);
+
+        Usuario usuario = obterUsuarioAutenticado();
+
+        if (!Objects.equals(usuario.getId(), usuarioId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Acesso não autorizado"
+            );
+        }
+
+        return ambienteRepository.findDoUsuarioEPadroes(usuarioId);
     }
 
+    @Transactional(readOnly = true)
     public Ambiente buscarPorId(Long id) {
-        return ambienteRepository.findById(id)
+
+        Usuario usuario = obterUsuarioAutenticado();
+
+        Ambiente ambiente = ambienteRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Ambiente não encontrado com ID: " + id
-                ));
-    }
-
-    @Transactional
-    public Ambiente criarAmbiente(AmbienteRequestDto dto) {
-
-        Usuario usuario = usuarioRepository.findById(dto.idUsuario())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Usuário não encontrado"
+                        "Ambiente não encontrado"
                 ));
 
-        ConfiguracaoUsuario configuracao =
-                configuracaoRepository.findById(dto.idConfiguracao())
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Configuração não encontrada"
-                        ));
+        if (!ambiente.isPadrao() &&
+                !Objects.equals(
+                        ambiente.getUsuario().getId(),
+                        usuario.getId())) {
 
-        if (!configuracao.getUsuario().getId().equals(usuario.getId())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "A configuração não pertence ao usuário informado"
+                    HttpStatus.FORBIDDEN,
+                    "Acesso não autorizado"
             );
         }
 
-        Ambiente ambiente = new Ambiente();
-        ambiente.setNomeAmbiente(dto.nomeAmbiente());
-        ambiente.setTipoAmbiente(dto.tipoAmbiente());
-        ambiente.setUsuario(usuario);
-        ambiente.setConfiguracao(configuracao);
-
-        return ambienteRepository.save(ambiente);
+        return ambiente;
     }
 
-    @Transactional
-    public Ambiente atualizarAmbiente(Long id, AmbienteRequestDto dto) {
+    private Ambiente buscarEditavel(Long id) {
 
         Ambiente ambiente = buscarPorId(id);
 
-        if (!ambiente.getUsuario().getId().equals(dto.idUsuario())) {
+        if (ambiente.isPadrao()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Ambientes padrão não podem ser alterados"
+            );
+        }
+
+        return ambiente;
+    }
+
+
+    private void validarAmbiente(Ambiente ambiente) {
+
+        if (ambiente.getNomeAmbiente() == null ||
+                ambiente.getNomeAmbiente().isBlank()) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Não é permitido alterar o usuário do ambiente"
+                    "O nome do ambiente é obrigatório"
             );
+        }
+
+        if (ambiente.getTipoAmbiente() == null ||
+                ambiente.getTipoAmbiente().toString().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "O tipo do ambiente é obrigatório"
+            );
+        }
+    }
+
+    public Ambiente criarAmbiente(Ambiente ambiente) {
+
+        validarAmbiente(ambiente);
+
+        Usuario autenticado = obterUsuarioAutenticado();
+
+        Usuario usuario = entityManager.find(
+                Usuario.class,
+                autenticado.getId(),
+                LockModeType.PESSIMISTIC_WRITE
+        );
+
+        if (usuario == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuário não encontrado"
+            );
+        }
+
+        String nome = ambiente.getNomeAmbiente().trim();
+
+        // Evitar ambientes duplicados
+
+        var ambienteExistente = ambienteRepository
+                .findByUsuarioId(usuario.getId())
+                .stream()
+                .filter(item ->
+                        item.getNomeAmbiente().equalsIgnoreCase(nome) &&
+                                Objects.equals(
+                                        item.getTipoAmbiente(),
+                                        ambiente.getTipoAmbiente()
+                                )
+                )
+                .findFirst();
+
+        if (ambienteExistente.isPresent()) {
+            return ambienteExistente.get();
         }
 
         ConfiguracaoUsuario configuracao =
-                configuracaoRepository.findById(dto.idConfiguracao())
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Configuração não encontrada"
-                        ));
+                configuracaoRepository
+                        .findByUsuarioId(usuario.getId())
+                        .orElseGet(() -> {
 
-        if (!configuracao.getUsuario().getId().equals(dto.idUsuario())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "A configuração não pertence ao usuário informado"
-            );
-        }
+                            ConfiguracaoUsuario nova =
+                                    new ConfiguracaoUsuario();
 
-        ambiente.setNomeAmbiente(dto.nomeAmbiente());
-        ambiente.setTipoAmbiente(dto.tipoAmbiente());
-        ambiente.setConfiguracao(configuracao);
+                            nova.setUsuario(usuario);
+
+                            return configuracaoRepository.save(nova);
+                        });
+
+
+        Ambiente novoAmbiente = new Ambiente();
+
+        novoAmbiente.setNomeAmbiente(nome);
+
+        novoAmbiente.setTipoAmbiente(
+                ambiente.getTipoAmbiente()
+        );
+
+        novoAmbiente.setUsuario(usuario);
+
+        novoAmbiente.setConfiguracao(configuracao);
+
+        return ambienteRepository.save(novoAmbiente);
+    }
+
+    public Ambiente atualizarAmbiente(
+            Long id,
+            Ambiente ambienteAtualizado) {
+
+        validarAmbiente(ambienteAtualizado);
+
+        Ambiente ambiente = buscarEditavel(id);
+
+        ambiente.setNomeAmbiente(
+                ambienteAtualizado.getNomeAmbiente().trim()
+        );
+
+        ambiente.setTipoAmbiente(
+                ambienteAtualizado.getTipoAmbiente()
+        );
 
         return ambienteRepository.save(ambiente);
     }
 
-    @Transactional
+
     public void deletarAmbiente(Long id) {
-        Ambiente ambiente = buscarPorId(id);
+
+        Ambiente ambiente = buscarEditavel(id);
+
         ambienteRepository.delete(ambiente);
     }
 }

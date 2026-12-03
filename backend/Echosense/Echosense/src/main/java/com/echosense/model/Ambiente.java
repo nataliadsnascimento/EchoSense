@@ -28,13 +28,16 @@ public class Ambiente {
     @Column(name = "tipo_ambiente", nullable = false)
     private String tipoAmbiente;
 
+    @Column(name = "sons_monitorados", columnDefinition = "TEXT")
+    private String sonsMonitorados;
+
     @ManyToOne
-    @JoinColumn(name = "id_usuario", nullable = false)
+    @JoinColumn(name = "id_usuario")
     @JsonIgnore
     private Usuario usuario;
 
     @ManyToOne
-    @JoinColumn(name = "id_configuracao", nullable = false)
+    @JoinColumn(name = "id_configuracao")
     @JsonIgnore
     private ConfiguracaoUsuario configuracao;
 
@@ -45,4 +48,9 @@ public class Ambiente {
     @OneToMany(mappedBy = "ambiente", cascade = CascadeType.ALL)
     @JsonIgnore
     private List<Historico> historicos;
+
+    @Transient
+    public boolean isPadrao() {
+        return usuario == null;
+    }
 }
