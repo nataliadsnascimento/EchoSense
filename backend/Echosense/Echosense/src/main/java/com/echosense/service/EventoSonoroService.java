@@ -1,6 +1,6 @@
 package com.echosense.service;
 
-import com.echosense.dto.EventoSonoroRequestdto;
+import com.echosense.dto.EventoSonoroRequestDto;
 import com.echosense.model.Ambiente;
 import com.echosense.model.EventoSonoro;
 import com.echosense.model.FeedbackEvento;
@@ -10,35 +10,34 @@ import com.echosense.repository.AmbienteRepository;
 import com.echosense.repository.EventoSonoroRepository;
 import com.echosense.repository.TipoSomRepository;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.Locale;
 
 @Service
-@Transactional
 public class EventoSonoroService {
 
     private final EventoSonoroRepository eventoSonoroRepository;
     private final TipoSomRepository tipoSomRepository;
     private final AmbienteRepository ambienteRepository;
+    private final NotificacaoService notificacaoService;
 
     public EventoSonoroService(
             EventoSonoroRepository eventoSonoroRepository,
             TipoSomRepository tipoSomRepository,
-            AmbienteRepository ambienteRepository) {
+            AmbienteRepository ambienteRepository,
+            NotificacaoService notificacaoService) {
 
         this.eventoSonoroRepository = eventoSonoroRepository;
         this.tipoSomRepository = tipoSomRepository;
         this.ambienteRepository = ambienteRepository;
+        this.notificacaoService = notificacaoService;
     }
 
-    // Recuperar usuário autenticado
 
     private Usuario obterUsuarioAutenticado() {
 
@@ -58,102 +57,68 @@ public class EventoSonoroService {
         return usuario;
     }
 
-    // Registrar detecção sonora
-
-    public EventoSonoro registrarEvento(
-            EventoSonoroRequestdto dto) {
-
-        Usuario usuario = obterUsuarioAutenticado();
-
-        Ambiente ambiente = ambienteRepository
-                .findById(dto.getIdAmbiente())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Ambiente não encontrado"
-                ));
-
-        if (!Objects.equals(
-                ambiente.getUsuario().getId(),
-                usuario.getId())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Acesso não autorizado"
-            );
-        }
+    @Transactional
+    public EventoSonoro registrarEvento(EventoSonoroRequestDto dto) {
 
         EventoSonoro evento = new EventoSonoro();
 
-        evento.setConfianca(dto.getNivelConfianca());
+        evento.setConfianca(dto.nivelConfianca());
 
-        if (dto.getDataHora() != null) {
-            evento.setDataHora(dto.getDataHora());
+        if (dto.dataHora() != null) {
+            evento.setDataHora(dto.dataHora());
         }
 
+        Ambiente ambiente = ambienteRepository
+                .findById(dto.idAmbiente())
+                .orElseThrow(() -> new RuntimeException(
+                        "Erro: Ambiente não encontrado com ID "
+                                + dto.idAmbiente()
+                ));
+
         evento.setAmbiente(ambiente);
-        evento.setUsuario(ambiente.getUsuario());
 
-        String nomeSom = dto.getTipoSom().trim();
+        Usuario usuario = ambiente.isPadrao()
+                ? obterUsuarioAutenticado()
+                : ambiente.getUsuario();
 
-        TipoSom tipoEncontrado = tipoSomRepository
-                .findByNomeSom(nomeSom)
+        evento.setUsuario(usuario);
+
+        String nomeSom = dto.tipoSom();
+
+        TipoSom tipo = tipoSomRepository.findByNomeSom(nomeSom)
                 .orElseGet(() -> {
+                    TipoSom novo = new TipoSom();
+                    novo.setNomeSom(nomeSom);
+                    novo.setCategoria("Geral");
 
-                    TipoSom novoTipo = new TipoSom();
-
-                    novoTipo.setNomeSom(nomeSom);
-                    novoTipo.setCategoria("Geral");
-
-                    return tipoSomRepository.save(novoTipo);
+                    return tipoSomRepository.save(novo);
                 });
 
-        evento.setTipoSom(tipoEncontrado);
+        evento.setTipoSom(tipo);
 
-        return eventoSonoroRepository.save(evento);
+        EventoSonoro salvo = eventoSonoroRepository.save(evento);
+
+        notificacaoService.criarParaEvento(salvo);
+
+        return salvo;
     }
-
-    // Buscar evento do próprio usuário
 
     @Transactional(readOnly = true)
     public EventoSonoro buscarPorId(Long id) {
 
-        Usuario usuario = obterUsuarioAutenticado();
-
-        EventoSonoro evento = eventoSonoroRepository
-                .findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Evento sonoro não encontrado"
+        return eventoSonoroRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Evento sonoro não encontrado com ID: " + id
                 ));
-
-        if (!Objects.equals(
-                evento.getUsuario().getId(),
-                usuario.getId())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Acesso não autorizado"
-            );
-        }
-
-        return evento;
     }
-
-    // Consultar histórico real
 
     @Transactional(readOnly = true)
     public List<EventoSonoro> listarHistorico() {
 
-        Usuario usuario = obterUsuarioAutenticado();
-
-        return eventoSonoroRepository
-                .findByUsuarioIdOrderByDataHoraDesc(
-                        usuario.getId()
-                );
+        return eventoSonoroRepository.findAll();
     }
 
-    // Excluir evento
-
+    @Transactional
     public void excluir(Long id) {
 
         EventoSonoro evento = buscarPorId(id);
@@ -161,29 +126,14 @@ public class EventoSonoroService {
         eventoSonoroRepository.delete(evento);
     }
 
-    // Atualizar feedback
-
-    public void atualizarFeedback(
-            Long id,
-            String feedbackStr) {
+    @Transactional
+    public void atualizarFeedback(Long id, String feedbackStr) {
 
         EventoSonoro evento = buscarPorId(id);
 
-        FeedbackEvento feedback;
-
-        try {
-
-            feedback = FeedbackEvento.valueOf(
-                    feedbackStr.toUpperCase(Locale.ROOT)
-            );
-
-        } catch (IllegalArgumentException exception) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Feedback inválido"
-            );
-        }
+        FeedbackEvento feedback = FeedbackEvento.valueOf(
+                feedbackStr.toUpperCase()
+        );
 
         evento.setFeedback(feedback);
 

@@ -1,8 +1,11 @@
 package com.echosense.controller;
 
+import com.echosense.dto.AmbienteRequestDto;
+import com.echosense.dto.AmbienteResponseDto;
 import com.echosense.model.Ambiente;
 import com.echosense.service.AmbienteService;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,82 +18,41 @@ public class AmbienteController {
 
     private final AmbienteService ambienteService;
 
-    public AmbienteController(
-            AmbienteService ambienteService) {
-
+    public AmbienteController(AmbienteService ambienteService) {
         this.ambienteService = ambienteService;
     }
 
-    // Dados retornados para o frontend
-
-    public record AmbienteResponse(
-            Long id,
-            String nomeAmbiente,
-            String tipoAmbiente
-    ) {}
-
-    private AmbienteResponse converterParaDTO(
-            Ambiente ambiente) {
-
-        return new AmbienteResponse(
-                ambiente.getId(),
-                ambiente.getNomeAmbiente(),
-                ambiente.getTipoAmbiente().toString()
-        );
-    }
-
-    // Listar ambientes
-
     @GetMapping("/usuario/{usuarioId}")
-    public ResponseEntity<List<AmbienteResponse>> listarPorUsuario(
-            @PathVariable Long usuarioId) {
+    public ResponseEntity<List<AmbienteResponseDto>> listarPorUsuario(@PathVariable Long usuarioId) {
 
-        List<AmbienteResponse> ambientes = ambienteService
-                .listarPorUsuario(usuarioId)
-                .stream()
-                .map(this::converterParaDTO)
-                .toList();
+        List<AmbienteResponseDto> ambientes =
+                ambienteService.listarPorUsuario(usuarioId)
+                        .stream()
+                        .map(AmbienteResponseDto::new)
+                        .toList();
 
         return ResponseEntity.ok(ambientes);
     }
 
-    // Criar ambiente
-
     @PostMapping
-    public ResponseEntity<AmbienteResponse> criarAmbiente(
-            @RequestBody Ambiente ambiente) {
+    public ResponseEntity<AmbienteResponseDto> criarAmbiente(@RequestBody @Valid AmbienteRequestDto dto) {
 
-        Ambiente salvo =
-                ambienteService.criarAmbiente(ambiente);
+        Ambiente ambiente = ambienteService.criarAmbiente(dto);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(converterParaDTO(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new AmbienteResponseDto(ambiente));
     }
-
-    // Atualizar ambiente
 
     @PutMapping("/{id}")
-    public ResponseEntity<AmbienteResponse> atualizarAmbiente(
-            @PathVariable Long id,
-            @RequestBody Ambiente ambienteAtualizado) {
+    public ResponseEntity<AmbienteResponseDto> atualizarAmbiente(@PathVariable Long id, @RequestBody @Valid AmbienteRequestDto dto) {
 
-        Ambiente ambiente =
-                ambienteService.atualizarAmbiente(
-                        id,
-                        ambienteAtualizado
-                );
+        Ambiente ambiente = ambienteService.atualizarAmbiente(id, dto);
 
-        return ResponseEntity.ok(
-                converterParaDTO(ambiente)
-        );
+        return ResponseEntity.ok(new AmbienteResponseDto(ambiente));
     }
 
-    // Excluir ambiente
-
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletarAmbiente(
-            @PathVariable Long id) {
+    public ResponseEntity<Void> deletarAmbiente(@PathVariable Long id) {
 
         ambienteService.deletarAmbiente(id);
 

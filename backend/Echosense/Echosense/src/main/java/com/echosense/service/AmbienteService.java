@@ -1,20 +1,18 @@
 package com.echosense.service;
 
+import com.echosense.dto.AmbienteRequestDto;
 import com.echosense.model.Ambiente;
-import com.echosense.model.Usuario;
 import com.echosense.model.ConfiguracaoUsuario;
-
+import com.echosense.model.Usuario;
 import com.echosense.repository.AmbienteRepository;
 import com.echosense.repository.ConfiguracaoUsuarioRepository;
-
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Objects;
@@ -24,9 +22,7 @@ import java.util.Objects;
 public class AmbienteService {
 
     private final AmbienteRepository ambienteRepository;
-
     private final ConfiguracaoUsuarioRepository configuracaoRepository;
-
     private final EntityManager entityManager;
 
     public AmbienteService(
@@ -38,8 +34,6 @@ public class AmbienteService {
         this.configuracaoRepository = configuracaoRepository;
         this.entityManager = entityManager;
     }
-
-    // Recuperar usuário autenticado
 
     private Usuario obterUsuarioAutenticado() {
 
@@ -59,8 +53,6 @@ public class AmbienteService {
         return usuario;
     }
 
-    // Listar ambientes do próprio usuário
-
     @Transactional(readOnly = true)
     public List<Ambiente> listarPorUsuario(Long usuarioId) {
 
@@ -74,10 +66,8 @@ public class AmbienteService {
             );
         }
 
-        return ambienteRepository.findByUsuarioId(usuarioId);
+        return ambienteRepository.findDoUsuarioEPadroes(usuarioId);
     }
-
-    // Buscar ambiente
 
     @Transactional(readOnly = true)
     public Ambiente buscarPorId(Long id) {
@@ -90,9 +80,10 @@ public class AmbienteService {
                         "Ambiente não encontrado"
                 ));
 
-        if (!Objects.equals(
-                ambiente.getUsuario().getId(),
-                usuario.getId())) {
+        if (!ambiente.isPadrao() &&
+                !Objects.equals(
+                        ambiente.getUsuario().getId(),
+                        usuario.getId())) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -103,12 +94,32 @@ public class AmbienteService {
         return ambiente;
     }
 
-    // Validar ambiente
+    private Ambiente buscarEditavel(Long id) {
 
-    private void validarAmbiente(Ambiente ambiente) {
+        Ambiente ambiente = buscarPorId(id);
 
-        if (ambiente.getNomeAmbiente() == null ||
-                ambiente.getNomeAmbiente().isBlank()) {
+        if (ambiente.isPadrao()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Ambientes padrão não podem ser alterados"
+            );
+        }
+
+        return ambiente;
+    }
+
+    private void validarDto(AmbienteRequestDto dto) {
+
+        if (dto == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Dados do ambiente são obrigatórios"
+            );
+        }
+
+        if (dto.nomeAmbiente() == null || dto.nomeAmbiente().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -116,8 +127,7 @@ public class AmbienteService {
             );
         }
 
-        if (ambiente.getTipoAmbiente() == null ||
-                ambiente.getTipoAmbiente().toString().isBlank()) {
+        if (dto.tipoAmbiente() == null || dto.tipoAmbiente().toString().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -126,11 +136,9 @@ public class AmbienteService {
         }
     }
 
-    // Criar ou recuperar ambiente existente
+    public Ambiente criarAmbiente(AmbienteRequestDto dto) {
 
-    public Ambiente criarAmbiente(Ambiente ambiente) {
-
-        validarAmbiente(ambiente);
+        validarDto(dto);
 
         Usuario autenticado = obterUsuarioAutenticado();
 
@@ -148,27 +156,23 @@ public class AmbienteService {
             );
         }
 
-        String nome = ambiente.getNomeAmbiente().trim();
-
-        // Evitar ambientes duplicados
+        String nome = dto.nomeAmbiente().trim();
 
         var ambienteExistente = ambienteRepository
                 .findByUsuarioId(usuario.getId())
                 .stream()
                 .filter(item ->
                         item.getNomeAmbiente().equalsIgnoreCase(nome) &&
-                        Objects.equals(
-                                item.getTipoAmbiente(),
-                                ambiente.getTipoAmbiente()
-                        )
+                                Objects.equals(
+                                        item.getTipoAmbiente(),
+                                        dto.tipoAmbiente()
+                                )
                 )
                 .findFirst();
 
         if (ambienteExistente.isPresent()) {
             return ambienteExistente.get();
         }
-
-        // Recuperar ou criar configuração
 
         ConfiguracaoUsuario configuracao =
                 configuracaoRepository
@@ -183,49 +187,30 @@ public class AmbienteService {
                             return configuracaoRepository.save(nova);
                         });
 
-        // Criar ambiente vinculado à conta
-
         Ambiente novoAmbiente = new Ambiente();
-
         novoAmbiente.setNomeAmbiente(nome);
-
-        novoAmbiente.setTipoAmbiente(
-                ambiente.getTipoAmbiente()
-        );
-
+        novoAmbiente.setTipoAmbiente(dto.tipoAmbiente());
         novoAmbiente.setUsuario(usuario);
-
         novoAmbiente.setConfiguracao(configuracao);
 
         return ambienteRepository.save(novoAmbiente);
     }
 
-    // Atualizar ambiente
+    public Ambiente atualizarAmbiente(Long id, AmbienteRequestDto dto) {
 
-    public Ambiente atualizarAmbiente(
-            Long id,
-            Ambiente ambienteAtualizado) {
+        validarDto(dto);
 
-        validarAmbiente(ambienteAtualizado);
+        Ambiente ambiente = buscarEditavel(id);
 
-        Ambiente ambiente = buscarPorId(id);
-
-        ambiente.setNomeAmbiente(
-                ambienteAtualizado.getNomeAmbiente().trim()
-        );
-
-        ambiente.setTipoAmbiente(
-                ambienteAtualizado.getTipoAmbiente()
-        );
+        ambiente.setNomeAmbiente(dto.nomeAmbiente().trim());
+        ambiente.setTipoAmbiente(dto.tipoAmbiente());
 
         return ambienteRepository.save(ambiente);
     }
 
-    // Excluir ambiente
-
     public void deletarAmbiente(Long id) {
 
-        Ambiente ambiente = buscarPorId(id);
+        Ambiente ambiente = buscarEditavel(id);
 
         ambienteRepository.delete(ambiente);
     }
