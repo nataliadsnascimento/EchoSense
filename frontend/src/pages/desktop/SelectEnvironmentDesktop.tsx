@@ -23,10 +23,10 @@ interface Props {
 }
 
 export function SelectEnvironmentDesktop({
-    onNext,
-    ambienteInicial = 'trabalho',
-    nomeInicial = ''
-}: Props) {
+                                             onNext,
+                                             ambienteInicial = 'trabalho',
+                                             nomeInicial = ''
+                                         }: Props) {
     const [ambienteAtivo, setAmbienteAtivo] =
         useState<TipoAmbiente>(
             ambienteInicial === 'casa' ||
@@ -77,45 +77,55 @@ export function SelectEnvironmentDesktop({
         if (!nomePerfil || !token) return;
 
         async function carregar() {
+            const opcoes = recomendacoesPorAmbiente[ambienteAtivo];
+            const padraoKeys = opcoes
+                .filter(item => item.padrao)
+                .map(item => item.key);
+
             try {
                 const ambientes = await listarAmbientes();
+
+                if (cancelado || obterToken() !== token) return;
 
                 const existente = ambientes.find(
                     item =>
                         item.nomeAmbiente.toLowerCase() ===
-                            nomePerfil.toLowerCase() &&
+                        nomePerfil.toLowerCase() &&
                         item.tipoAmbiente.toLowerCase() ===
-                            ambienteAtivo
+                        ambienteAtivo
                 );
 
+                let indices: number[] | null = null;
+
+                if (existente) {
+                    try {
+                        indices = await consultarSonsAmbiente(
+                            existente.id,
+                            token!
+                        );
+                    } catch {
+                        indices = null;
+                    }
+                }
+
                 if (cancelado || obterToken() !== token) return;
-
-                const indices = existente
-                    ? await consultarSonsAmbiente(
-                        existente.id, token!
-                    )
-                    : null;
-
-                if (cancelado || obterToken() !== token) return;
-
-                const opcoes =
-                    recomendacoesPorAmbiente[ambienteAtivo];
 
                 setSelecionados(
-                    opcoes.filter(item =>
-                        indices === null
-                            ? item.padrao
-                            : item.indices.some(i =>
-                                indices.includes(i)
+                    indices === null
+                        ? padraoKeys
+                        : opcoes
+                            .filter(item =>
+                                item.indices.some(i => indices!.includes(i))
                             )
-                    ).map(item => item.key)
+                            .map(item => item.key)
                 );
 
                 setCarregadoPara(chave);
-
             } catch {
                 if (!cancelado) {
-                    setErro('Não foi possível carregar os sons.');
+                    setSelecionados(padraoKeys);
+                    setCarregadoPara(chave);
+                    setErro('Não foi possível carregar os sons salvos; usando recomendações padrão.');
                 }
             }
         }
@@ -125,7 +135,6 @@ export function SelectEnvironmentDesktop({
         return () => {
             cancelado = true;
         };
-
     }, [ambienteAtivo, nomePerfil, chave, tentativa]);
 
     const toggleCheckbox = (key: string) => {
@@ -157,7 +166,8 @@ export function SelectEnvironmentDesktop({
             );
 
             const ambiente = await obterOuCriarAmbiente(
-                nomePerfil, ambienteAtivo
+                nomePerfil,
+                ambienteAtivo
             );
 
             if (obterToken() !== token) return;
@@ -175,13 +185,13 @@ export function SelectEnvironmentDesktop({
                 nomeOutroAmbiente,
                 opcoes.map(item => item.label)
             );
-
         } catch {
             setErro('Não foi possível salvar as preferências.');
         } finally {
             setSalvando(false);
         }
     }
+
     return (
         <div className="h-screen w-full flex font-sans overflow-hidden">
 
@@ -240,7 +250,7 @@ export function SelectEnvironmentDesktop({
                         <button
                             key={tab.id}
                             disabled={salvando}
-onClick={() => setAmbienteAtivo(tab.id as TipoAmbiente)}
+                            onClick={() => setAmbienteAtivo(tab.id as TipoAmbiente)}
                             className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all cursor-pointer truncate ${
                                 ambienteAtivo === tab.id
                                     ? 'bg-[#4A2E7A] text-white shadow-md'
@@ -259,8 +269,8 @@ onClick={() => setAmbienteAtivo(tab.id as TipoAmbiente)}
                             type="text"
                             placeholder="Ex: Na faculdade, No ginásio..."
                             value={nomeOutroAmbiente}
-disabled={salvando}
-maxLength={100}
+                            disabled={salvando}
+                            maxLength={100}
                             onChange={(e) => setNomeOutroAmbiente(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#4A2E7A] focus:ring-1 focus:ring-[#4A2E7A] bg-gray-50"
                         />
@@ -283,7 +293,7 @@ maxLength={100}
                                 <input
                                     type="checkbox"
                                     checked={!!estadoAtualAmbiente[item.key]}
-disabled={!pronto || salvando}
+                                    disabled={!pronto || salvando}
                                     onChange={() => toggleCheckbox(item.key)}
                                     className="w-5 h-5 rounded border-gray-300 text-[#4A2E7A] focus:ring-[#4A2E7A] cursor-pointer accent-[#4A2E7A]"
                                 />
@@ -297,27 +307,26 @@ disabled={!pronto || salvando}
 
                 <div className="max-w-md mx-auto w-full">
                     {erro && (
-    <div className="mb-3 text-sm text-red-600">
-        {erro}
-        {!pronto && (
-            <button
-                className="ml-2 underline"
-                onClick={() => setTentativa(v => v + 1)}
-            >
-                Tentar novamente
-            </button>
-        )}
-    </div>
-)}
-{!pronto && !erro && (
-    <p className="mb-3 text-sm text-gray-500">
-        {nomePerfil
-            ? 'Carregando preferências...'
-            : 'Informe o nome do ambiente.'}
-    </p>
-)}<button
+                        <div className="mb-3 text-sm text-red-600">
+                            {erro}
+                            <button
+                                className="ml-2 underline"
+                                onClick={() => setTentativa(v => v + 1)}
+                            >
+                                Tentar novamente
+                            </button>
+                        </div>
+                    )}
+                    {!pronto && !erro && (
+                        <p className="mb-3 text-sm text-gray-500">
+                            {nomePerfil
+                                ? 'Carregando preferências...'
+                                : 'Informe o nome do ambiente.'}
+                        </p>
+                    )}
+                    <button
                         disabled={!pronto || salvando}
-onClick={() => void continuar()}
+                        onClick={() => void continuar()}
                         className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg cursor-pointer"
                     >
                         {salvando ? 'Salvando...' : 'Continuar'}

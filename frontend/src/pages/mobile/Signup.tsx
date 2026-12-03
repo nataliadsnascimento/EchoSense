@@ -41,9 +41,9 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
             criado = true;
             await realizarLogin({ email, senha });
             onSignupSuccess();
-
-        } catch (e) {
-            setErro(criado ? 'Conta criada. Entre pela tela de login.' : e instanceof Error ? e.message : 'Erro no cadastro.');
+        } catch (err) {
+            const mensagem = err instanceof Error ? err.message : 'Erro no cadastro.';
+            setErro(criado ? `Conta criada, mas não foi possível entrar: ${mensagem}` : mensagem);
         } finally {
             setSalvando(false);
         }
@@ -115,6 +115,7 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                     </div>
 
                     {erro && <p role="alert" className="text-xs text-red-600">{erro}</p>}
+
                     {/* Botão Cadastrar */}
                     <button
                         type="submit" disabled={salvando}
@@ -128,7 +129,7 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
             {/* Rodapé / Link de Ir para Login */}
             <div className="flex justify-center items-center gap-1 mb-1 z-10 text-xs">
                 <span className="text-gray-500">já tem uma conta?</span>
-                <button onClick={onGoToLogin} className="text-[#5D4A88] font-bold hover:underline">
+                <button type="button" onClick={onGoToLogin} className="text-[#5D4A88] font-bold hover:underline">
                     Entrar
                 </button>
             </div>

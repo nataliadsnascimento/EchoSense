@@ -2,22 +2,34 @@ const API_URL = (
     import.meta.env.VITE_API_URL || ''
 ).replace(/\/+$/, '');
 
+let onUnauthorizedCallback: (() => void) | null = null;
+let tokenProvider: (() => string | null) | null = null;
+
+export function configurarCallbackNaoAutorizado(cb: (() => void) | null): void {
+    onUnauthorizedCallback = cb;
+}
+
+export function configurarProvedorToken(provider: (() => string | null) | null): void {
+    tokenProvider = provider;
+}
+
 export async function requisicaoApi<T>(
     endpoint: string,
     opcoes: RequestInit = {},
     token?: string
 ): Promise<T> {
-
     const headers = new Headers(opcoes.headers);
 
     headers.set('Accept', 'application/json');
 
-    if (opcoes.body) {
+    if (opcoes.body && !(opcoes.body instanceof FormData) && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
     }
 
-    if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
+    const tokenEfetivo = token ?? tokenProvider?.() ?? undefined;
+
+    if (tokenEfetivo) {
+        headers.set('Authorization', `Bearer ${tokenEfetivo}`);
     }
 
     const resposta = await fetch(
@@ -29,9 +41,10 @@ export async function requisicaoApi<T>(
     );
 
     if (resposta.status === 401) {
-        throw new Error(
-            'Credenciais inválidas ou sessão expirada.'
-        );
+        if (tokenEfetivo && onUnauthorizedCallback) {
+            onUnauthorizedCallback();
+        }
+        throw new Error('Credenciais inválidas ou sessão expirada.');
     }
 
     if (resposta.status === 403) {
@@ -39,13 +52,10 @@ export async function requisicaoApi<T>(
     }
 
     if (!resposta.ok) {
-
         const mensagem = await resposta.text();
 
         if (mensagem.includes('E-mail já cadastrado')) {
-            throw new Error(
-                'Este e-mail já está cadastrado.'
-            );
+            throw new Error('Este e-mail já está cadastrado.');
         }
 
         throw new Error(

@@ -1,4 +1,7 @@
-import { requisicaoApi } from './api';
+import { configurarCallbackNaoAutorizado, requisicaoApi } from './api';
+
+const STORAGE_TOKEN_KEY = '@echosense:token';
+const STORAGE_USER_KEY = '@echosense:usuario';
 
 interface DadosLogin {
     email: string;
@@ -23,16 +26,27 @@ export interface UsuarioAutenticado {
     email: string;
 }
 
-let tokenSessao: string | null = null;
+function lerUsuarioSalvo(): UsuarioAutenticado | null {
+    try {
+        const bruto = localStorage.getItem(STORAGE_USER_KEY);
+        if (!bruto) return null;
+        const parsed = JSON.parse(bruto) as UsuarioAutenticado;
+        return parsed && typeof parsed.id === 'number' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
 
-let usuarioSessao: UsuarioAutenticado | null = null;
+let tokenSessao: string | null = localStorage.getItem(STORAGE_TOKEN_KEY);
+let usuarioSessao: UsuarioAutenticado | null = lerUsuarioSalvo();
 
-// Cadastro de usuário
+configurarCallbackNaoAutorizado(() => {
+    encerrarSessao();
+});
 
 export async function cadastrarUsuario(
     dados: DadosCadastro
 ): Promise<void> {
-
     await requisicaoApi<void>(
         '/auth/register',
         {
@@ -42,12 +56,9 @@ export async function cadastrarUsuario(
     );
 }
 
-// Login e recuperação dos dados do usuário
-
 export async function realizarLogin(
     dados: DadosLogin
 ): Promise<string> {
-
     encerrarSessao();
 
     const resposta = await requisicaoApi<DadosTokenJWT>(
@@ -61,9 +72,7 @@ export async function realizarLogin(
     const token = resposta?.token;
 
     if (typeof token !== 'string' || !token.trim()) {
-        throw new Error(
-            'O servidor não retornou um token válido.'
-        );
+        throw new Error('O servidor não retornou um token válido.');
     }
 
     const usuario = await requisicaoApi<UsuarioAutenticado>(
@@ -75,33 +84,26 @@ export async function realizarLogin(
     );
 
     if (!usuario || !Number.isInteger(usuario.id)) {
-        throw new Error(
-            'Não foi possível recuperar os dados do usuário.'
-        );
+        throw new Error('Não foi possível recuperar os dados do usuário.');
     }
 
     tokenSessao = token;
     usuarioSessao = usuario;
+    localStorage.setItem(STORAGE_TOKEN_KEY, token);
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuario));
 
     return token;
 }
-
-// Recuperar token
 
 export function obterToken(): string | null {
     return tokenSessao;
 }
 
-// Recuperar usuário autenticado
-
 export function obterUsuario(): UsuarioAutenticado | null {
     return usuarioSessao;
 }
 
-// Recuperar nome completo
-
 export function obterNomeCompleto(): string {
-
     if (!usuarioSessao) {
         return '';
     }
@@ -112,15 +114,13 @@ export function obterNomeCompleto(): string {
     ].filter(Boolean).join(' ');
 }
 
-// Verificar autenticação
-
 export function estaAutenticado(): boolean {
     return Boolean(tokenSessao && usuarioSessao);
 }
 
-// Logout
-
 export function encerrarSessao(): void {
     tokenSessao = null;
     usuarioSessao = null;
+    localStorage.removeItem(STORAGE_TOKEN_KEY);
+    localStorage.removeItem(STORAGE_USER_KEY);
 }

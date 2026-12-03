@@ -1,9 +1,10 @@
 import { requisicaoApi } from './api';
+import { obterToken } from './autenticacao';
 
 export type TipoAmbiente =
     'casa' | 'trabalho' | 'rua' | 'outro';
 
-interface OpcaoSom {
+export interface OpcaoSom {
     key: string;
     label: string;
     indices: number[];
@@ -134,15 +135,19 @@ interface PreferenciasResponse {
 
 export async function consultarSonsAmbiente(
     id: number,
-    token: string
+    token?: string
 ): Promise<number[] | null> {
+    const authToken = token ?? obterToken();
 
-    const resposta =
-        await requisicaoApi<PreferenciasResponse>(
-            `/api/ambientes/${id}/sons`,
-            { method: 'GET' },
-            token
-        );
+    if (!authToken) {
+        throw new Error('Usuário não autenticado.');
+    }
+
+    const resposta = await requisicaoApi<PreferenciasResponse>(
+        `/api/ambientes/${id}/sons`,
+        { method: 'GET' },
+        authToken
+    );
 
     return resposta.indices ?? null;
 }
@@ -150,8 +155,13 @@ export async function consultarSonsAmbiente(
 export async function salvarSonsAmbiente(
     id: number,
     indices: number[],
-    token: string
+    token?: string
 ): Promise<void> {
+    const authToken = token ?? obterToken();
+
+    if (!authToken) {
+        throw new Error('Usuário não autenticado.');
+    }
 
     await requisicaoApi<PreferenciasResponse>(
         `/api/ambientes/${id}/sons`,
@@ -159,6 +169,6 @@ export async function salvarSonsAmbiente(
             method: 'PATCH',
             body: JSON.stringify({ indices })
         },
-        token
+        authToken
     );
 }
