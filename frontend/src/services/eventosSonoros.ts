@@ -26,23 +26,17 @@ export interface EventoSonoroResponse {
     };
 }
 
-// Registrar som detectado
-
 export async function registrarEvento(
     evento: EventoSonoroRequest,
-    token: string
+    token?: string
 ): Promise<EventoSonoroResponse> {
+    const authToken = token ?? obterToken();
 
-    if (!token.trim()) {
-        throw new Error(
-            'É necessário realizar o login.'
-        );
+    if (!authToken || !authToken.trim()) {
+        throw new Error('É necessário realizar o login.');
     }
 
-    if (
-        !Number.isInteger(evento.idAmbiente) ||
-        evento.idAmbiente <= 0
-    ) {
+    if (!Number.isInteger(evento.idAmbiente) || evento.idAmbiente <= 0) {
         throw new Error('Ambiente inválido.');
     }
 
@@ -64,21 +58,15 @@ export async function registrarEvento(
             method: 'POST',
             body: JSON.stringify(evento)
         },
-        token
+        authToken
     );
 }
 
-// Consultar histórico
-
-export async function listarEventos():
-    Promise<EventoSonoroResponse[]> {
-
+export async function listarEventos(): Promise<EventoSonoroResponse[]> {
     const token = obterToken();
 
     if (!token) {
-        throw new Error(
-            'Usuário não autenticado.'
-        );
+        throw new Error('Usuário não autenticado.');
     }
 
     return requisicaoApi<EventoSonoroResponse[]>(
@@ -90,18 +78,30 @@ export async function listarEventos():
     );
 }
 
-// Excluir evento
-
-export async function excluirEvento(
-    id: number
+export async function enviarFeedbackEvento(
+    id: number,
+    feedback: string
 ): Promise<void> {
-
     const token = obterToken();
 
     if (!token) {
-        throw new Error(
-            'Usuário não autenticado.'
-        );
+        throw new Error('Usuário não autenticado.');
+    }
+
+    await requisicaoApi<string>(
+        `/api/eventos/${id}/feedback?feedback=${encodeURIComponent(feedback)}`,
+        {
+            method: 'PUT'
+        },
+        token
+    );
+}
+
+export async function excluirEvento(id: number): Promise<void> {
+    const token = obterToken();
+
+    if (!token) {
+        throw new Error('Usuário não autenticado.');
     }
 
     await requisicaoApi<void>(
