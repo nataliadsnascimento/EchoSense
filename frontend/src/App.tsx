@@ -56,6 +56,7 @@ import { HistoryFilter, filtrarEventosMobile } from './pages/mobile/HistoryFilte
 import type { FiltrosMobile } from './pages/mobile/HistoryFilter';
 import type { EventoSonoroResponse } from './services/eventosSonoros';
 import { MobileSettings } from './pages/mobile/MobileSettings';
+import { OfflineSync } from './pages/mobile/OfflineSync';
 import { AlertDetails } from './components/AlertDetails';
 
 // === Componentes globais ===
@@ -237,6 +238,8 @@ export function App() {
         eventos,
         ambiente,
         pendentesSincronizacao,
+        itensPendentesSincronizacao,
+        sincronizarAgora,
         carregando,
         erro
     } = usePersistenciaSons(
@@ -251,7 +254,7 @@ export function App() {
 
         const handleOnline = () => {
             if (persistenciaHabilitada && pendentesSincronizacao > 0) {
-                window.location.reload();
+                void sincronizarAgora();
             }
         };
 
@@ -260,7 +263,7 @@ export function App() {
         return () =>
             window.removeEventListener('online', handleOnline);
 
-    }, [persistenciaHabilitada, pendentesSincronizacao]);
+    }, [persistenciaHabilitada, pendentesSincronizacao, sincronizarAgora]);
 
     const [idsExcluidos, setIdsExcluidos] =
         useState<number[]>([]);
@@ -274,7 +277,7 @@ export function App() {
     const eventosVisiveis = (Array.isArray(eventos) ? eventos : []).filter(
         (evento): evento is EventoSonoroResponse =>
             Boolean(evento) &&
-            !idsExcluidos.includes(evento.id) &&
+            !(Array.isArray(idsExcluidos) && idsExcluidos.includes(evento.id)) &&
             Boolean(evento.tipoSom?.nomeSom) &&
             Boolean(evento.ambiente?.nomeAmbiente)
     );
@@ -568,7 +571,7 @@ export function App() {
             if (obterToken() !== token) return;
 
             setIdsExcluidos(anteriores => [
-                ...anteriores,
+                ...(Array.isArray(anteriores) ? anteriores : []),
                 id
             ]);
 
@@ -1173,6 +1176,28 @@ export function App() {
                 };
             });
 
+        const eventosPendentesMobile = itensPendentesSincronizacao.map((item) => {
+            const tituloLimpo = item.registro
+                .replace(/^EVENTO_SONORO:/, '')
+                .trim();
+
+            const dataObj = new Date(item.dataAlteracao);
+            const horaFormatada = Number.isNaN(dataObj.getTime())
+                ? item.dataAlteracao
+                : dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const dataFormatada = Number.isNaN(dataObj.getTime())
+                ? 'Pendente'
+                : dataObj.toLocaleDateString('pt-BR');
+
+            return {
+                id: item.id,
+                name: tituloLimpo || 'Detecção offline',
+                time: horaFormatada,
+                date: dataFormatada,
+                icon: getSoundIcon(tituloLimpo)
+            };
+        });
+
         const pronto =
             persistenciaHabilitada &&
             !carregando &&
@@ -1312,6 +1337,7 @@ export function App() {
                                     eventos={eventosVisiveis}
                                     monitoramento={monitoramento}
                                     pronto={pronto}
+                                    pendentesSincronizacao={pendentesSincronizacao}
                                     onConfigurarAmbiente={() => void configurarAmbiente()}
                                     onOpenSidebar={() => setIsSidebarOpen(true)}
                                     onNavigateToDetect={() => setTelaAtual('detectar-sons')}
@@ -1403,7 +1429,18 @@ export function App() {
                                 />
                             )}
 
-                            {['sincronizacao-offline', 'analise-avancada', 'sobre', 'ajuda'].includes(telaAtual) && (
+                            {telaAtual === 'sincronizacao-offline' && (
+                                <OfflineSync
+                                    onBack={() => setTelaAtual('home')}
+                                    onNavigate={handleNavigation}
+                                    eventosPendentes={eventosPendentesMobile}
+                                    onSyncComplete={() => {
+                                        void sincronizarAgora();
+                                    }}
+                                />
+                            )}
+
+                            {['analise-avancada', 'sobre', 'ajuda'].includes(telaAtual) && (
 
                                 <div className="p-5 text-gray-800">
 
@@ -1426,6 +1463,8 @@ export function App() {
                                 isOpen={isSidebarOpen}
                                 onClose={() => setIsSidebarOpen(false)}
                                 onNavigate={handleNavigation}
+                                activePage={telaAtual}
+                                pendentesSincronizacao={pendentesSincronizacao}
                                 onOpenLogoutModal={() => {
                                     setIsSidebarOpen(false);
                                     setIsModalOpen(true);

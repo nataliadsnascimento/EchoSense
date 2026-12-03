@@ -5,17 +5,19 @@ import {
     Bell,
     Settings,
     LogOut,
-    Menu
+    Menu,
+    RefreshCw
 } from 'lucide-react';
 
 interface SidebarProps {
     isOpen: boolean;
     onClose: () => void;
     onNavigate: (page: string) => void;
-    onOpenSettings: () => void;
+    onOpenSettings?: () => void;
     onOpenLogoutModal: () => void;
     userName?: string;
     activePage?: string;
+    pendentesSincronizacao?: number;
 }
 
 export function Sidebar({
@@ -25,7 +27,8 @@ export function Sidebar({
                             onOpenLogoutModal,
                             userName = 'Usuário',
                             onOpenSettings,
-                            activePage = 'home'
+                            activePage = 'home',
+                            pendentesSincronizacao = 0
                         }: SidebarProps) {
     if (!isOpen) return null;
 
@@ -34,7 +37,25 @@ export function Sidebar({
         { id: 'historico', label: 'Histórico', icon: Folder, onClick: () => onNavigate('historico') },
         { id: 'detectar', label: 'Detectar sons', icon: Search, onClick: () => onNavigate('detectar') },
         { id: 'alertas', label: 'Alertas', icon: Bell, onClick: () => onNavigate('alertas') },
-        { id: 'configuracoes', label: 'Configurações', icon: Settings, onClick: () => onOpenSettings() }
+        {
+            id: 'sincronizacao-offline',
+            label: 'Sincronização',
+            icon: RefreshCw,
+            badge: pendentesSincronizacao > 0 ? pendentesSincronizacao : undefined,
+            onClick: () => onNavigate('sincronizacao-offline')
+        },
+        {
+            id: 'configuracoes',
+            label: 'Configurações',
+            icon: Settings,
+            onClick: () => {
+                if (onOpenSettings) {
+                    onOpenSettings();
+                } else {
+                    onNavigate('configuracoes');
+                }
+            }
+        }
     ];
 
     return (
@@ -87,14 +108,22 @@ export function Sidebar({
                                         onClose();
                                         item.onClick();
                                     }}
-                                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                                         isActive
                                             ? 'bg-white/20 text-white font-semibold shadow-2xs'
                                             : 'text-purple-100 hover:bg-white/10 hover:text-white'
                                     }`}
                                 >
-                                    <IconComponent size={18} strokeWidth={2} className="shrink-0" />
-                                    <span>{item.label}</span>
+                                    <span className="flex items-center gap-3">
+                                        <IconComponent size={18} strokeWidth={2} className="shrink-0" />
+                                        <span>{item.label}</span>
+                                    </span>
+
+                                    {item.badge !== undefined && (
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-gray-900">
+                                            {item.badge}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}

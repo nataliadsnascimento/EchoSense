@@ -11,7 +11,8 @@ import {
     Pause,
     Play,
     ChevronRight,
-    Volume2
+    Volume2,
+    RefreshCw
 } from 'lucide-react';
 
 interface HomeProps {
@@ -21,6 +22,7 @@ interface HomeProps {
     onConfigurarAmbiente: () => void;
     pronto: boolean;
     userName?: string;
+    pendentesSincronizacao?: number;
     onOpenSidebar: () => void;
     onNavigateToDetect: () => void;
     onNavigateToHistory?: () => void;
@@ -37,7 +39,8 @@ export function Home({
                          monitoramento,
                          eventos,
                          onConfigurarAmbiente,
-                         pronto
+                         pronto,
+                         pendentesSincronizacao = 0
                      }: HomeProps) {
     const isMonitoring = monitoramento.ativo;
 
@@ -117,6 +120,40 @@ export function Home({
                         className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5D4A88] hover:underline cursor-pointer"
                     >
                         Trocar ambiente
+                        <ChevronRight size={15} strokeWidth={2.2} />
+                    </button>
+                </div>
+
+                {/* Card Sincronização */}
+                <div className="bg-white rounded-[20px] p-3.5 shadow-sm border border-gray-100 mb-3.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                pendentesSincronizacao > 0
+                                    ? 'bg-amber-50 text-amber-600'
+                                    : 'bg-[#F3EFFA] text-[#5D4A88]'
+                            }`}
+                        >
+                            <RefreshCw size={18} strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide block">
+                                Sincronização
+                            </span>
+                            <p className="text-xs font-bold text-gray-800 truncate">
+                                {pendentesSincronizacao > 0
+                                    ? `${pendentesSincronizacao} ${pendentesSincronizacao === 1 ? 'evento pendente' : 'eventos pendentes'}`
+                                    : 'Tudo sincronizado'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => onNavigate?.('sincronizacao-offline')}
+                        className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5D4A88] hover:underline shrink-0 cursor-pointer"
+                    >
+                        Ver sincronização
                         <ChevronRight size={15} strokeWidth={2.2} />
                     </button>
                 </div>
