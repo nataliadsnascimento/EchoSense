@@ -242,6 +242,24 @@ export function App() {
     const [excluindo, setExcluindo] =
         useState(false);
 
+    const [mostrarAvisoPendentes, setMostrarAvisoPendentes] =
+        useState(false);
+
+    useEffect(() => {
+        if (!persistenciaHabilitada || pendentesSincronizacao <= 0) {
+            setMostrarAvisoPendentes(false);
+            return;
+        }
+
+        setMostrarAvisoPendentes(true);
+
+        const timer = window.setTimeout(() => {
+            setMostrarAvisoPendentes(false);
+        }, 4000);
+
+        return () => window.clearTimeout(timer);
+    }, [persistenciaHabilitada, pendentesSincronizacao]);
+
     const eventosVisiveis = (Array.isArray(eventos) ? eventos : []).filter(
         (evento): evento is EventoSonoroResponse =>
             Boolean(evento) &&
@@ -1548,7 +1566,7 @@ export function App() {
                             Excluindo evento...
                         </div>
 
-                    ) : pendentesSincronizacao > 0 ? (
+                    ) : mostrarAvisoPendentes && pendentesSincronizacao > 0 ? (
 
                         <div className="bg-amber-100 border border-amber-300 text-amber-900 p-3 rounded-xl shadow-lg text-sm">
                             {pendentesSincronizacao} registro(s) pendente(s) de sincronização.
