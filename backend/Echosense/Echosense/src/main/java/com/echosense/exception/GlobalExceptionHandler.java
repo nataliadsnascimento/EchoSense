@@ -7,6 +7,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -39,6 +40,14 @@ public class GlobalExceptionHandler {
         .map(f -> f.getField() + ": " + f.getDefaultMessage())
         .collect(Collectors.joining("; "));
     return montarResposta(HttpStatus.BAD_REQUEST, "Validation error", mensagem, request);
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity<StandardError> responseStatus(
+      ResponseStatusException e, HttpServletRequest request) {
+    HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+    String mensagem = e.getReason() != null ? e.getReason() : status.getReasonPhrase();
+    return montarResposta(status, status.getReasonPhrase(), mensagem, request);
   }
 
   private ResponseEntity<StandardError> montarResposta(
