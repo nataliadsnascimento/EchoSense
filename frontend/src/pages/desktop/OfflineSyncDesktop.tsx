@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback} from 'react';
 
 import {
     Bell,
@@ -11,11 +11,19 @@ import {
     UserRound,
     WifiOff,
     Clock3,
-    AlertTriangle,
-    RefreshCw
+    RefreshCw,
+    Wifi,
+    Cloud
 } from 'lucide-react';
 
 import { SidebarDesktop } from '../../components/SidebarDesktop';
+import { obterToken } from '../../services/autenticacao';
+import {
+    sincronizarItens,
+    type SincronizacaoItemRequest
+} from '../../services/sincronizacao';
+
+const CHAVE_FILA_OFFLINE = '@echosense:fila_sincronizacao';
 
 interface SincronizacaoOfflineDesktopProps {
     userName: string;
@@ -25,32 +33,61 @@ interface SincronizacaoOfflineDesktopProps {
     onLogout?: () => void;
 }
 
-// Dados ilustrativos para reproduzir a interface do Figma.
-// A integração com os eventos reais será feita posteriormente.
+interface EventoPendenteVisual {
+    id: string;
+    nome: string;
+    horario: string;
+    confianca: string;
+}
 
-const eventosPendentes = [
-    {
-        id: 1,
-        nome: 'Alarme de incêndio',
-        horario: 'Hoje, 10:45',
-        confianca: '95%',
-        Icone: AlertTriangle
-    },
-    {
-        id: 2,
-        nome: 'Campainha',
-        horario: 'Hoje, 09:32',
-        confianca: '91%',
-        Icone: Bell
-    },
-    {
-        id: 3,
-        nome: 'Choro de bebê',
-        horario: 'Ontem, 18:20',
-        confianca: '89%',
-        Icone: Bell
+function lerFilaStorage(): SincronizacaoItemRequest[] {
+    try {
+        const bruto = localStorage.getItem(CHAVE_FILA_OFFLINE);
+        if (!bruto) return [];
+        const parsed = JSON.parse(bruto);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
     }
-];
+}
+
+function formatarDataAlteracao(dataIso: string): string {
+    const data = new Date(dataIso);
+    if (Number.isNaN(data.getTime())) return dataIso;
+
+    return data.toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    }).replace(',', ' às');
+}
+
+function converterItemParaVisual(item: SincronizacaoItemRequest): EventoPendenteVisual {
+    const semPrefixo = item.registro.replace(/^EVENTO_SONORO:/i, '').trim();
+    const match = semPrefixo.match(/^(.+?)\s*\(([\d.,]+%)\)(?:\s+em\s+(.+))?$/);
+
+    if (match) {
+        const nomeSom = match[1].trim();
+        const confianca = match[2].trim();
+        const ambiente = match[3]?.trim();
+        const dataFormatada = formatarDataAlteracao(item.dataAlteracao);
+
+        return {
+            id: item.id,
+            nome: nomeSom,
+            horario: ambiente ? `${ambiente} • ${dataFormatada}` : dataFormatada,
+            confianca
+        };
+    }
+
+    return {
+        id: item.id,
+        nome: semPrefixo || 'Evento sonoro',
+        horario: formatarDataAlteracao(item.dataAlteracao),
+        confianca: '--'
+    };
+}
 
 export function OfflineSyncDesktop({
     userName,
@@ -60,6 +97,78 @@ export function OfflineSyncDesktop({
     onLogout
 }: SincronizacaoOfflineDesktopProps) {
     const [sincronizado, setSincronizado] = useState(false);
+    const [quantidadeEnviada, setQuantidadeEnviada] = useState(0);
+    const [sincronizando, setSincronizando] = useState(false);
+    const [erroSincronizacao, setErroSincronizacao] = useState<string | null>(null);
+
+    const [isOnline, setIsOnline] = useState<boolean>(
+        typeof navigator !== 'undefined' ? navigator.onLine : true
+    );
+
+    const [filaBruta, setFilaBruta] = useState<SincronizacaoItemRequest[]>(() =>
+        lerFilaStorage()
+    );
+
+    const atualizarFilaLocal = useCallback(() => {
+        setFilaBruta(lerFilaStorage());
+    }, []);
+
+    useEffect(() => {
+        const handleOnline = () => {
+            setIsOnline(true);
+            atualizarFilaLocal();
+        };
+        const handleOffline = () => {
+            setIsOnline(false);
+            atualizarFilaLocal();
+        };
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        window.addEventListener('storage', atualizarFilaLocal);
+
+        const intervalo = window.setInterval(atualizarFilaLocal, 2000);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            window.removeEventListener('storage', atualizarFilaLocal);
+            window.clearInterval(intervalo);
+        };
+    }, [atualizarFilaLocal]);
+
+    const eventosPendentes: EventoPendenteVisual[] = filaBruta.map(converterItemParaVisual);
+
+    const handleSincronizarAgora = async () => {
+        if (!isOnline || filaBruta.length === 0 || sincronizando) return;
+
+        const token = obterToken();
+        if (!token) {
+            setErroSincronizacao('Sessão expirada. Faça login novamente para sincronizar.');
+            return;
+        }
+
+        setSincronizando(true);
+        setErroSincronizacao(null);
+
+        try {
+            await sincronizarItens(filaBruta, token);
+            const total = filaBruta.length;
+
+            localStorage.setItem(CHAVE_FILA_OFFLINE, JSON.stringify([]));
+            setFilaBruta([]);
+            setQuantidadeEnviada(total);
+            setSincronizado(true);
+        } catch (err) {
+            setErroSincronizacao(
+                err instanceof Error
+                    ? err.message
+                    : 'Não foi possível sincronizar os eventos agora.'
+            );
+        } finally {
+            setSincronizando(false);
+        }
+    };
 
     const dataHoraAtual = new Date().toLocaleString('pt-BR', {
         day: '2-digit',
@@ -83,7 +192,7 @@ export function OfflineSyncDesktop({
 
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight text-white">
-                            {sincronizado ? 'Sincronização' : 'Sincronização offline'}
+                            {sincronizado ? 'Sincronização' : isOnline ? 'Sincronização' : 'Sincronização offline'}
                         </h1>
 
                         <p className="mt-1 text-xs text-[#B4AEC9]">
@@ -184,8 +293,8 @@ export function OfflineSyncDesktop({
                                         </span>
 
                                         <strong className="mt-0.5 block text-sm font-bold text-white">
-                                            {eventosPendentes.length}{' '}
-                                            {eventosPendentes.length === 1 ? 'evento' : 'eventos'}
+                                            {quantidadeEnviada}{' '}
+                                            {quantidadeEnviada === 1 ? 'evento' : 'eventos'}
                                         </strong>
                                     </div>
 
@@ -231,29 +340,40 @@ export function OfflineSyncDesktop({
                                     <div className="flex items-start gap-4">
 
                                         <div
-                                            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
-                                            <CloudOff size={27}/>
+                                            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border ${
+                                                isOnline
+                                                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                                                    : 'border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]'
+                                            }`}>
+                                            {isOnline ? <Cloud size={27}/> : <CloudOff size={27}/>}
                                         </div>
 
                                         <div>
                                             <h2 className="text-lg font-bold text-white">
-                                                Você está offline
+                                                {isOnline ? 'Você está online' : 'Você está offline'}
                                             </h2>
 
                                             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#B4AEC9]">
-                                                Sua conexão com a internet está indisponível.
-                                                Os eventos detectados podem ser armazenados
-                                                localmente e sincronizados quando a conexão
-                                                for restabelecida.
+                                                {isOnline
+                                                    ? 'Sua conexão com a internet está ativa. Você já pode sincronizar os eventos armazenados localmente com a nuvem.'
+                                                    : 'Sua conexão com a internet está indisponível. Os eventos detectados podem ser armazenados localmente e sincronizados quando a conexão for restabelecida.'}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <span
-                                        className="inline-flex items-center gap-2 rounded-full border border-[#542431] bg-[#331820] px-3 py-2 text-xs font-semibold text-[#FF7A88]">
-                                        <WifiOff size={14}/>
-                                        Sem conexão
-                                    </span>
+                                    {isOnline ? (
+                                        <span
+                                            className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-400">
+                                            <Wifi size={14}/>
+                                            Conectado
+                                        </span>
+                                    ) : (
+                                        <span
+                                            className="inline-flex items-center gap-2 rounded-full border border-[#542431] bg-[#331820] px-3 py-2 text-xs font-semibold text-[#FF7A88]">
+                                            <WifiOff size={14}/>
+                                            Sem conexão
+                                        </span>
+                                    )}
                                 </div>
                             </section>
 
@@ -278,7 +398,7 @@ export function OfflineSyncDesktop({
                                     </div>
 
                                     <p className="text-3xl font-bold text-[#B79CFF]">
-                                        03
+                                        {String(eventosPendentes.length).padStart(2, '0')}
                                     </p>
 
                                     <p className="mt-2 text-xs text-[#B4AEC9]">
@@ -303,12 +423,19 @@ export function OfflineSyncDesktop({
                                     </div>
 
                                     <p className="text-lg font-semibold text-[#B79CFF]">
-                                        Aguardando conexão
+                                        {!isOnline
+                                            ? 'Aguardando conexão'
+                                            : eventosPendentes.length > 0
+                                                ? 'Pronto para sincronizar'
+                                                : 'Tudo sincronizado'}
                                     </p>
 
                                     <p className="mt-2 text-xs text-[#B4AEC9]">
-                                        Os eventos serão enviados quando
-                                        a integração estiver disponível.
+                                        {!isOnline
+                                            ? 'Os registros continuarão sendo salvos no dispositivo.'
+                                            : eventosPendentes.length > 0
+                                                ? 'Clique em sincronizar agora para enviar os registros.'
+                                                : 'Todos os registros locais já foram enviados.'}
                                     </p>
                                 </section>
                             </div>
@@ -331,49 +458,55 @@ export function OfflineSyncDesktop({
 
                                     <span
                                         className="rounded-lg border border-[#352C57] bg-[#241E3B] px-3 py-1.5 text-xs font-medium text-[#C4B2FF]">
-                                        3 pendentes
+                                        {eventosPendentes.length}{' '}
+                                        {eventosPendentes.length === 1 ? 'pendente' : 'pendentes'}
                                     </span>
                                 </div>
 
-                                <div className="flex flex-col">
-
-                                    {eventosPendentes.map((evento) => {
-
-                                        const Icone = evento.Icone;
-
-                                        return (
-                                            <div
-                                                key={evento.id}
-                                                className="flex flex-wrap items-center gap-4 border-b border-[#25213D] py-4 last:border-b-0"
-                                            >
+                                    {eventosPendentes.length === 0 ? (
+                                        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#2C2747] bg-[#120F1D] px-6 py-10 text-center">
+                                            <CheckCircle2 size={28} className="text-emerald-400" />
+                                            <p className="mt-3 text-sm font-medium text-white">
+                                                Nenhum evento pendente
+                                            </p>
+                                            <p className="mt-1 max-w-md text-xs text-[#B4AEC9]">
+                                                Todos os registros já estão sincronizados com o servidor.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col">
+                                            {eventosPendentes.map((evento) => (
                                                 <div
-                                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
-                                                    <Icone size={20}/>
+                                                    key={evento.id}
+                                                    className="flex flex-wrap items-center gap-4 border-b border-[#25213D] py-4 last:border-b-0"
+                                                >
+                                                    <div
+                                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
+                                                        <Bell size={20}/>
+                                                    </div>
+
+                                                    <div className="min-w-0 flex-1">
+                                                        <h3 className="text-sm font-semibold text-white">
+                                                            {evento.nome}
+                                                        </h3>
+
+                                                        <p className="mt-1 text-xs text-[#B4AEC9]">
+                                                            {evento.horario}
+                                                        </p>
+                                                    </div>
+
+                                                    <span className="text-xs font-semibold text-[#C4B2FF]">
+                                                        {evento.confianca}
+                                                    </span>
+
+                                                    <span
+                                                        className="rounded-full border border-[#4B351A] bg-[#2E2214] px-3 py-1.5 text-[11px] font-medium text-[#F5A64A]">
+                                                        Pendente
+                                                    </span>
                                                 </div>
-
-                                                <div className="min-w-0 flex-1">
-                                                    <h3 className="text-sm font-semibold text-white">
-                                                        {evento.nome}
-                                                    </h3>
-
-                                                    <p className="mt-1 text-xs text-[#B4AEC9]">
-                                                        {evento.horario}
-                                                    </p>
-                                                </div>
-
-                                                <span className="text-xs font-semibold text-[#C4B2FF]">
-                                                    {evento.confianca}
-                                                </span>
-
-                                                <span
-                                                    className="rounded-full border border-[#4B351A] bg-[#2E2214] px-3 py-1.5 text-[11px] font-medium text-[#F5A64A]">
-                                                    Pendente
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
-
-                                </div>
+                                            ))}
+                                        </div>
+                                )}
                             </section>
 
                             {/* AÇÃO DE SINCRONIZAÇÃO */}
@@ -398,16 +531,33 @@ export function OfflineSyncDesktop({
                                                 Envie os registros pendentes quando
                                                 houver uma conexão disponível.
                                             </p>
+
+                                            {erroSincronizacao && (
+                                                <p className="mt-2 text-xs text-[#FF7A88]">
+                                                    {erroSincronizacao}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 
                                     <button
                                         type="button"
-                                        onClick={() => setSincronizado(true)}
-                                        className="flex items-center justify-center gap-2 rounded-xl bg-[#6C47FF] px-6 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#5836E0] cursor-pointer"
+                                        disabled={!isOnline || eventosPendentes.length === 0 || sincronizando}
+                                        onClick={() => void handleSincronizarAgora()}
+                                        className={`flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs font-semibold text-white transition-colors ${
+                                            isOnline && eventosPendentes.length > 0 && !sincronizando
+                                                ? 'bg-[#6C47FF] hover:bg-[#5836E0] cursor-pointer'
+                                                : 'bg-[#2C2747] text-[#8C8499] cursor-not-allowed'
+                                        }`}
                                     >
-                                        <RefreshCw size={16}/>
-                                        Sincronizar agora
+                                        <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''}/>
+                                        {!isOnline
+                                            ? 'Aguardando conexão'
+                                            : sincronizando
+                                                ? 'Sincronizando...'
+                                                : eventosPendentes.length > 0
+                                                    ? 'Sincronizar agora'
+                                                    : 'Nenhum evento pendente'}
                                     </button>
                                 </div>
                             </section>

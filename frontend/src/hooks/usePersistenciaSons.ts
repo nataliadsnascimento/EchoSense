@@ -260,6 +260,18 @@ export function usePersistenciaSons(
         const confianca = Number((melhorResultado.pontuacao * 100).toFixed(2));
         const dataHora = formatarLocalDateTimeParaDto(new Date());
 
+        if (!navigator.onLine) {
+            ultimosRegistros.current.set(chave, Date.now());
+            registrando.current.delete(chave);
+
+            enfileirarRegistroOffline(
+                `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
+                dataHora
+            );
+            setPendentesSincronizacao(lerFilaOffline().length);
+            return;
+        }
+
         registrarEvento(
             {
                 tipoSom: nomeSom,
