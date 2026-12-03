@@ -15,6 +15,13 @@ interface DadosCadastro {
     senha: string;
 }
 
+interface DadosAtualizacaoUsuario {
+    nome: string;
+    sobrenome: string;
+    email: string;
+    senha?: string;
+}
+
 interface DadosTokenJWT {
     token: string;
 }
@@ -136,6 +143,41 @@ export async function redefinirSenha(
         }
         throw error;
     }
+}
+
+export async function atualizarDadosUsuario(
+    id: number,
+    dados: DadosAtualizacaoUsuario
+): Promise<UsuarioAutenticado> {
+    const payload: Record<string, string> = {
+        nome: dados.nome.trim(),
+        sobrenome: dados.sobrenome.trim(),
+        email: dados.email.trim()
+    };
+
+    if (dados.senha && dados.senha.trim()) {
+        payload.senha = dados.senha;
+    }
+
+    const atualizado = await requisicaoApi<UsuarioAutenticado>(
+        `/api/usuarios/${id}`,
+        {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        }
+    );
+
+    const usuarioNormalizado: UsuarioAutenticado = {
+        id: atualizado?.id ?? id,
+        nome: atualizado?.nome ?? payload.nome,
+        sobrenome: atualizado?.sobrenome ?? payload.sobrenome,
+        email: atualizado?.email ?? payload.email
+    };
+
+    usuarioSessao = usuarioNormalizado;
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuarioNormalizado));
+
+    return usuarioNormalizado;
 }
 
 export function obterToken(): string | null {

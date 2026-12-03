@@ -1,5 +1,23 @@
+import { useState, useEffect } from 'react';
+import type { FormEvent } from 'react';
 import type { useAlertasFisicosMobile } from '../../hooks/useAlertasFisicosMobile';
-import { ChevronLeft } from 'lucide-react';
+import {
+    atualizarDadosUsuario,
+    obterUsuario,
+    type UsuarioAutenticado
+} from '../../services/autenticacao';
+import {
+    ChevronLeft,
+    ChevronRight,
+    User,
+    MapPin,
+    Sliders,
+    Zap,
+    LogOut,
+    Pencil,
+    LockKeyhole,
+    X
+} from 'lucide-react';
 
 interface Props {
     alertasFisicos: ReturnType<typeof useAlertasFisicosMobile>;
@@ -10,91 +28,322 @@ interface Props {
     salvando: boolean;
     erro: string | null;
     onAlterar: (valor: number) => void;
+    onAtualizarUsuario?: (usuario: UsuarioAutenticado) => void;
     onConfigurar: () => void;
     onVoltar: () => void;
     onSair: () => void;
 }
 
+function dividirNomeSobrenome(nomeCompleto: string): { nome: string; sobrenome: string } {
+    const partes = nomeCompleto.trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) {
+        return { nome: 'Usuário', sobrenome: '' };
+    }
+    if (partes.length === 1) {
+        return { nome: partes[0], sobrenome: '' };
+    }
+    return {
+        nome: partes[0],
+        sobrenome: partes.slice(1).join(' ')
+    };
+}
+
 export function MobileSettings({
-    nome, email, ambiente, confianca, salvando,
-    erro, onAlterar, onConfigurar, onVoltar, onSair, alertasFisicos
-}: Props) {
+                                   nome,
+                                   email,
+                                   ambiente,
+                                   confianca,
+                                   salvando,
+                                   erro,
+                                   onAlterar,
+                                   onAtualizarUsuario,
+                                   onConfigurar,
+                                   onVoltar,
+                                   onSair,
+                                   alertasFisicos
+                               }: Props) {
+    const [modalAberto, setModalAberto] = useState<'editar' | 'senha' | null>(null);
+
+    const usuarioAtual = obterUsuario();
+    const iniciais = dividirNomeSobrenome(nome);
+
+    const [nomeEdit, setNomeEdit] = useState(usuarioAtual?.nome || iniciais.nome);
+    const [sobrenomeEdit, setSobrenomeEdit] = useState(usuarioAtual?.sobrenome || iniciais.sobrenome);
+    const [emailEdit, setEmailEdit] = useState(email || usuarioAtual?.email || '');
+
+    const [novaSenha, setNovaSenha] = useState('');
+    const [confirmarSenha, setConfirmarSenha] = useState('');
+
+    const [salvandoModal, setSalvandoModal] = useState(false);
+    const [erroModal, setErroModal] = useState<string | null>(null);
+    const [sucessoModal, setSucessoModal] = useState<string | null>(null);
+
+    useEffect(() => {
+        const atual = obterUsuario();
+        const partes = dividirNomeSobrenome(nome);
+        setNomeEdit(atual?.nome || partes.nome);
+        setSobrenomeEdit(atual?.sobrenome || partes.sobrenome);
+        setEmailEdit(email || atual?.email || '');
+    }, [nome, email]);
+
+    function abrirModal(tipo: 'editar' | 'senha') {
+        const atual = obterUsuario();
+        const partes = dividirNomeSobrenome(nome);
+        setNomeEdit(atual?.nome || partes.nome);
+        setSobrenomeEdit(atual?.sobrenome || partes.sobrenome);
+        setEmailEdit(email || atual?.email || '');
+        setNovaSenha('');
+        setConfirmarSenha('');
+        setErroModal(null);
+        setSucessoModal(null);
+        setModalAberto(tipo);
+    }
+
+    async function handleSalvarPerfil(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (salvandoModal) return;
+
+        const idUsuario = obterUsuario()?.id;
+        if (!idUsuario) {
+            setErroModal('Sessão inválida. Faça login novamente.');
+            return;
+        }
+
+        if (!nomeEdit.trim() || !emailEdit.trim()) {
+            setErroModal('Preencha o nome e o e-mail.');
+            return;
+        }
+
+        setSalvandoModal(true);
+        setErroModal(null);
+        setSucessoModal(null);
+
+        try {
+            const atualizado = await atualizarDadosUsuario(idUsuario, {
+                nome: nomeEdit.trim(),
+                sobrenome: sobrenomeEdit.trim(),
+                email: emailEdit.trim()
+            });
+            onAtualizarUsuario?.(atualizado);
+            setSucessoModal('Perfil atualizado com sucesso.');
+        } catch (err) {
+            setErroModal(
+                err instanceof Error ? err.message : 'Não foi possível atualizar o perfil.'
+            );
+        } finally {
+            setSalvandoModal(false);
+        }
+    }
+
+    async function handleSalvarSenha(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (salvandoModal) return;
+
+        const idUsuario = obterUsuario()?.id;
+        if (!idUsuario) {
+            setErroModal('Sessão inválida. Faça login novamente.');
+            return;
+        }
+
+        if (novaSenha.length < 6) {
+            setErroModal('A nova senha deve ter no mínimo 6 caracteres.');
+            return;
+        }
+
+        if (novaSenha !== confirmarSenha) {
+            setErroModal('As senhas não coincidem.');
+            return;
+        }
+
+        setSalvandoModal(true);
+        setErroModal(null);
+        setSucessoModal(null);
+
+        try {
+            const atualizado = await atualizarDadosUsuario(idUsuario, {
+                nome: nomeEdit.trim() || iniciais.nome,
+                sobrenome: sobrenomeEdit.trim() || iniciais.sobrenome,
+                email: emailEdit.trim() || email,
+                senha: novaSenha
+            });
+            onAtualizarUsuario?.(atualizado);
+            setNovaSenha('');
+            setConfirmarSenha('');
+            setSucessoModal('Senha alterada com sucesso.');
+        } catch (err) {
+            setErroModal(
+                err instanceof Error ? err.message : 'Não foi possível alterar a senha.'
+            );
+        } finally {
+            setSalvandoModal(false);
+        }
+    }
 
     return (
-        <section className="flex-1 overflow-y-auto bg-[#F8F7FA] p-5 text-gray-800">
-
-            <button onClick={onVoltar} className="text-[#5D4A88] flex items-center gap-1">
-                <ChevronLeft size={20}/> Voltar
+        <section className="flex-1 overflow-y-auto bg-[#F8F7FA] p-5 pb-8 text-gray-800 font-sans relative">
+            {/* Topo */}
+            <button
+                type="button"
+                onClick={onVoltar}
+                className="text-[#5D4A88] hover:text-[#4A2E7A] font-semibold text-sm flex items-center gap-1 cursor-pointer"
+            >
+                <ChevronLeft size={18} strokeWidth={2.2} />
+                <span>Voltar</span>
             </button>
 
-            <h1 className="text-xl font-bold text-[#5D4A88] my-5">
-                Perfil e configurações
-            </h1>
-
-            <div className="rounded-2xl bg-white p-4 mb-4">
-                <strong>{nome}</strong>
-                <p className="text-sm text-gray-500 break-all">{email}</p>
+            <div className="mt-4 mb-5">
+                <h1 className="text-xl font-bold text-[#4A2E7A] tracking-tight">
+                    Meu perfil
+                </h1>
+                <p className="text-xs text-gray-500 mt-0.5">
+                    Gerencie sua conta, ambiente e alertas
+                </p>
             </div>
 
-            <div className="rounded-2xl bg-white p-4 mb-4">
+            {/* Cartão do usuário */}
+            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-[#EEE8FC] text-[#5D4A88] flex items-center justify-center shrink-0">
+                    <User size={22} strokeWidth={2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-gray-900 truncate">{nome}</p>
+                    <p className="text-xs text-gray-500 truncate">{email}</p>
+                    <span className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Conta ativa
+                    </span>
+                </div>
+            </div>
 
-                <p className="text-xs text-gray-500">Ambiente atual</p>
-
-                <strong>{ambiente}</strong>
-
+            {/* Conta e segurança */}
+            <div className="rounded-2xl bg-white mb-4 border border-purple-100/80 shadow-xs overflow-hidden">
                 <button
-                    onClick={onConfigurar}
-                    className="block mt-3 text-sm font-bold text-[#5D4A88]"
+                    type="button"
+                    onClick={() => abrirModal('editar')}
+                    className="w-full p-4 flex items-center justify-between gap-3 border-b border-gray-100 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
                 >
-                    Configurar ambiente e sons
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                            <Pencil size={17} strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-xs font-bold text-gray-800">Editar perfil</p>
+                            <p className="text-[11px] text-gray-500 truncate">Nome, sobrenome e e-mail</p>
+                        </div>
+                    </div>
+                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
                 </button>
 
+                <button
+                    type="button"
+                    onClick={() => abrirModal('senha')}
+                    className="w-full p-4 flex items-center justify-between gap-3 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
+                >
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                            <LockKeyhole size={17} strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-xs font-bold text-gray-800">Alterar senha</p>
+                            <p className="text-[11px] text-gray-500 truncate">Atualize sua senha de acesso</p>
+                        </div>
+                    </div>
+                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                </button>
             </div>
 
-            <div className="rounded-2xl bg-white p-4 mb-4">
+            {/* Ambiente atual */}
+            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs">
+                <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                            <MapPin size={18} strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 block">
+                                Ambiente atual
+                            </span>
+                            <strong className="text-sm font-bold text-gray-800 capitalize block truncate">
+                                {ambiente}
+                            </strong>
+                        </div>
+                    </div>
+                </div>
 
-                <label htmlFor="confianca-mobile" className="block text-sm font-bold mb-2">
-                    Confiança mínima
-                </label>
+                <button
+                    type="button"
+                    onClick={onConfigurar}
+                    className="w-full mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-[#5D4A88] hover:text-[#4A2E7A] cursor-pointer"
+                >
+                    <span>Configurar ambiente e sons</span>
+                    <ChevronRight size={16} strokeWidth={2.2} />
+                </button>
+            </div>
+
+            {/* Confiança mínima */}
+            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs">
+                <div className="flex items-center gap-2.5 mb-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                        <Sliders size={16} strokeWidth={2} />
+                    </div>
+                    <label
+                        htmlFor="confianca-mobile"
+                        className="text-sm font-bold text-gray-800"
+                    >
+                        Confiança mínima
+                    </label>
+                </div>
 
                 <select
                     id="confianca-mobile"
                     disabled={salvando || confianca === null}
                     value={confianca ?? ''}
-                    onChange={e => onAlterar(Number(e.target.value))}
-                    className="w-full border rounded-xl p-2"
+                    onChange={(e) => onAlterar(Number(e.target.value))}
+                    className="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-800 focus:outline-none focus:border-[#5D4A88]"
                 >
-
                     {confianca === null && <option value="">Indisponível</option>}
-
-                    {[50,60,70,80,90].map(n =>
-                        <option key={n} value={n}>{n}%</option>
-                    )}
-
+                    {[50, 60, 70, 80, 90].map((n) => (
+                        <option key={n} value={n}>
+                            {n}%
+                        </option>
+                    ))}
                 </select>
 
-                {salvando && <p className="text-xs mt-2">Salvando...</p>}
+                {salvando && (
+                    <p className="text-xs text-[#5D4A88] font-medium mt-2">
+                        Salvando...
+                    </p>
+                )}
 
-                {erro && <p role="alert" className="text-xs text-red-600 mt-2">{erro}</p>}
-
+                {erro && (
+                    <p role="alert" className="text-xs text-red-600 mt-2">
+                        {erro}
+                    </p>
+                )}
             </div>
 
-            <div className="rounded-2xl bg-white p-4 mb-4">
+            {/* Flash e vibração */}
+            <div className="rounded-2xl bg-white p-4 mb-5 border border-purple-100/80 shadow-xs">
+                <div className="flex items-center gap-2.5 mb-1.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                        <Zap size={16} strokeWidth={2} />
+                    </div>
+                    <h2 className="text-sm font-bold text-gray-800">
+                        Flash e vibração
+                    </h2>
+                </div>
 
-                <h2 className="text-sm font-bold mb-2">
-                    Flash e vibração
-                </h2>
-
-                <p className="text-xs text-gray-500 mb-3">
+                <p className="text-xs text-gray-500 mb-3.5 pl-10.5">
                     {alertasFisicos.ativo
                         ? 'Alertas físicos habilitados nesta sessão.'
                         : 'Alertas físicos desativados.'}
                 </p>
 
                 <button
+                    type="button"
                     disabled={alertasFisicos.ocupado}
                     onClick={() => void alertasFisicos.testar()}
-                    className="w-full bg-[#5D4A88] text-white rounded-xl p-3 text-xs font-bold"
+                    className="w-full bg-[#5D4A88] hover:bg-[#4A2E7A] transition-colors text-white rounded-xl py-3 px-4 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
                     {alertasFisicos.ocupado
                         ? 'Testando...'
@@ -105,28 +354,180 @@ export function MobileSettings({
 
                 {alertasFisicos.ativo && (
                     <button
+                        type="button"
                         onClick={alertasFisicos.desativar}
-                        className="w-full mt-2 text-sm text-red-600"
+                        className="w-full mt-2.5 py-2 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
                     >
                         Desativar alertas físicos
                     </button>
                 )}
 
                 {alertasFisicos.mensagem && (
-                    <p role="status" className="text-xs mt-3 text-gray-600">
+                    <p role="status" className="text-xs mt-3 text-gray-600 leading-relaxed">
                         {alertasFisicos.mensagem}
                     </p>
                 )}
-
             </div>
 
+            {/* Sair da conta */}
             <button
+                type="button"
                 onClick={onSair}
-                className="w-full rounded-xl bg-[#5D4A88] py-3 text-white font-bold"
+                className="w-full rounded-xl bg-white hover:bg-red-50 border border-red-200 py-3 px-4 text-red-600 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-                Sair da conta
+                <LogOut size={17} strokeWidth={2} />
+                <span>Sair da conta</span>
             </button>
 
+            {/* Modal Editar Perfil / Alterar Senha */}
+            {modalAberto && (
+                <div
+                    className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+                    onClick={() => setModalAberto(null)}
+                >
+                    <div
+                        className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-base font-bold text-[#4A2E7A]">
+                                {modalAberto === 'editar' ? 'Editar perfil' : 'Alterar senha'}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setModalAberto(null)}
+                                aria-label="Fechar"
+                                className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {modalAberto === 'editar' ? (
+                            <form onSubmit={handleSalvarPerfil} className="flex flex-col gap-3">
+                                <div>
+                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Nome</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={nomeEdit}
+                                        onChange={(e) => setNomeEdit(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 bg-gray-50 focus:outline-none focus:border-[#5D4A88]"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Sobrenome</label>
+                                    <input
+                                        type="text"
+                                        value={sobrenomeEdit}
+                                        onChange={(e) => setSobrenomeEdit(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 bg-gray-50 focus:outline-none focus:border-[#5D4A88]"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">E-mail</label>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={emailEdit}
+                                        onChange={(e) => setEmailEdit(e.target.value)}
+                                        placeholder="nome@exemplo.com"
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 bg-gray-50 focus:outline-none focus:border-[#5D4A88]"
+                                    />
+                                </div>
+
+                                {erroModal && (
+                                    <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 p-2 rounded-xl">
+                                        {erroModal}
+                                    </p>
+                                )}
+
+                                {sucessoModal && (
+                                    <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
+                                        {sucessoModal}
+                                    </p>
+                                )}
+
+                                <div className="flex gap-2 mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setModalAberto(null)}
+                                        className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={salvandoModal}
+                                        className="flex-1 py-2.5 rounded-xl bg-[#4A2E7A] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {salvandoModal ? 'Salvando...' : 'Salvar'}
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleSalvarSenha} className="flex flex-col gap-3">
+                                <div>
+                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Nova senha</label>
+                                    <input
+                                        type="password"
+                                        required
+                                        minLength={6}
+                                        value={novaSenha}
+                                        onChange={(e) => setNovaSenha(e.target.value)}
+                                        placeholder="Mínimo de 6 caracteres"
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 bg-gray-50 focus:outline-none focus:border-[#5D4A88]"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Confirmar nova senha</label>
+                                    <input
+                                        type="password"
+                                        required
+                                        minLength={6}
+                                        value={confirmarSenha}
+                                        onChange={(e) => setConfirmarSenha(e.target.value)}
+                                        placeholder="Repita a nova senha"
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 bg-gray-50 focus:outline-none focus:border-[#5D4A88]"
+                                    />
+                                </div>
+
+                                {erroModal && (
+                                    <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 p-2 rounded-xl">
+                                        {erroModal}
+                                    </p>
+                                )}
+
+                                {sucessoModal && (
+                                    <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
+                                        {sucessoModal}
+                                    </p>
+                                )}
+
+                                <div className="flex gap-2 mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setModalAberto(null)}
+                                        className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={salvandoModal}
+                                        className="flex-1 py-2.5 rounded-xl bg-[#4A2E7A] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {salvandoModal ? 'Salvando...' : 'Alterar'}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            )}
         </section>
     );
 }

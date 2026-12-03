@@ -9,7 +9,8 @@ import {
     encerrarSessao,
     obterUsuario,
     obterNomeCompleto,
-    obterToken
+    obterToken,
+    type UsuarioAutenticado
 } from './services/autenticacao';
 
 import { excluirEvento } from './services/eventosSonoros';
@@ -193,6 +194,12 @@ export function App() {
         usuarioInicial ? usuarioInicial.email : ''
     );
 
+    const handleAtualizarUsuario = (atualizado: UsuarioAutenticado) => {
+        const nomeCompleto = [atualizado.nome, atualizado.sobrenome].filter(Boolean).join(' ');
+        setUserName(nomeCompleto);
+        setUserEmail(atualizado.email);
+    };
+
     // === Ambientes ===
 
     const [ambienteEscolhido, setAmbienteEscolhido] =
@@ -263,9 +270,6 @@ export function App() {
 
     const [excluindo, setExcluindo] =
         useState(false);
-
-    // Transformar os eventos do backend para o formato
-    // utilizado pela tela de histórico.
 
     const eventosVisiveis = (Array.isArray(eventos) ? eventos : []).filter(
         (evento): evento is EventoSonoroResponse =>
@@ -733,8 +737,6 @@ export function App() {
             );
         }
 
-        // Splash
-
         if (telaAtual === 'splash') {
 
             return (
@@ -746,8 +748,6 @@ export function App() {
             );
         }
 
-        // Onboarding
-
         if (telaAtual === 'onboarding') {
 
             return (
@@ -756,8 +756,6 @@ export function App() {
                 />
             );
         }
-
-        // Login
 
         if (telaAtual === 'login') {
 
@@ -772,8 +770,6 @@ export function App() {
             );
         }
 
-        // Cadastro
-
         if (telaAtual === 'cadastro') {
 
             return (
@@ -783,8 +779,6 @@ export function App() {
                 />
             );
         }
-
-        // Seleção de ambiente
 
         if (telaAtual === 'select-env') {
 
@@ -825,8 +819,6 @@ export function App() {
             );
         }
 
-        // Personalização de ambiente
-
         if (telaAtual === 'customize-env') {
 
             return (
@@ -844,8 +836,6 @@ export function App() {
                 />
             );
         }
-
-        // Home integrada à IA
 
         if (telaAtual === 'home') {
 
@@ -878,8 +868,6 @@ export function App() {
             );
         }
 
-        // Análise avançada
-
         if (telaAtual === 'analise-avancada') {
 
             return (
@@ -906,8 +894,6 @@ export function App() {
                 />
             );
         }
-
-        // Histórico REAL
 
         if (telaAtual === 'historico-alertas') {
 
@@ -956,8 +942,6 @@ export function App() {
             );
         }
 
-        // Detector integrado à IA
-
         if (
             telaAtual === 'detected-sounds' ||
             telaAtual === 'detectar-sons'
@@ -990,8 +974,6 @@ export function App() {
             );
         }
 
-        // Configurações
-
         if (telaAtual === 'configuracoes') {
 
             return (
@@ -1022,9 +1004,6 @@ export function App() {
                 />
             );
         }
-
-        // Alertas
-        // A integração das notificações permanece pendente.
 
         if (telaAtual === 'alertas') {
 
@@ -1067,8 +1046,6 @@ export function App() {
             );
         }
 
-        // Detalhes do evento
-
         if (telaAtual === 'detalhes-alerta') {
 
             if (!detalhesAlertaDesktop) {
@@ -1110,8 +1087,6 @@ export function App() {
             );
         }
 
-        // Perfil
-
         if (telaAtual === 'perfil') {
 
             return (
@@ -1119,14 +1094,16 @@ export function App() {
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
-
+                    confiancaMinima={configuracaoDeteccao.confiancaMinima}
+                    salvandoConfianca={configuracaoDeteccao.salvando}
+                    erroConfianca={configuracaoDeteccao.erro}
+                    onAlterarConfianca={configuracaoDeteccao.alterarConfianca}
+                    onAtualizarUsuario={handleAtualizarUsuario}
                     onNavigate={navegarDesktop}
                     onLogout={realizarLogout}
                 />
             );
         }
-
-        // Sincronização offline
 
         if (telaAtual === 'sincronizacao-offline') {
 
@@ -1142,8 +1119,6 @@ export function App() {
             );
         }
 
-        // Sobre
-
         if (telaAtual === 'sobre') {
 
             return (
@@ -1156,8 +1131,6 @@ export function App() {
                 />
             );
         }
-
-        // Ajuda
 
         if (telaAtual === 'ajuda') {
 
@@ -1423,6 +1396,7 @@ export function App() {
                                     salvando={configuracaoDeteccao.salvando}
                                     erro={configuracaoDeteccao.erro}
                                     onAlterar={configuracaoDeteccao.alterarConfianca}
+                                    onAtualizarUsuario={handleAtualizarUsuario}
                                     onConfigurar={() => void configurarAmbiente()}
                                     onVoltar={() => setTelaAtual('home')}
                                     onSair={realizarLogout}
