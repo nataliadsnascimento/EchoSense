@@ -1452,6 +1452,7 @@ export function App() {
                                 isOpen={isSidebarOpen}
                                 onClose={() => setIsSidebarOpen(false)}
                                 onNavigate={handleNavigation}
+                                onOpenSettings={() => setTelaAtual('perfil')}
                                 onOpenLogoutModal={() => {
                                     setIsSidebarOpen(false);
                                     setIsModalOpen(true);
