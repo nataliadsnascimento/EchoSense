@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Lock } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 
 interface ChangePasswordProps {
     onBack: () => void;

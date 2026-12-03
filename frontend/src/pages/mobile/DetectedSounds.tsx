@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BottomNav } from '../../components/BottomNav';
 import { ChevronLeft, Bell } from 'lucide-react';
 
@@ -6,7 +7,7 @@ export interface SoundItem {
     name: string;
     confidence: string;
     time: string;
-    icon: string;
+    icon: ReactNode;
 }
 
 interface DetectedSoundsProps {

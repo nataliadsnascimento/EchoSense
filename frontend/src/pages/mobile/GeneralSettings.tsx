@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Sliders, Volume2, Shield, Zap, Smartphone, RefreshCw, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface GeneralSettingsProps {
     onBack: () => void;
     onNavigate?: (tab: string) => void;
 }
 
-export const GeneralSettings: React.FC<GeneralSettingsProps> = ({ onBack, onNavigate }) => {
+export const GeneralSettings: React.FC<GeneralSettingsProps> = ({ onBack }) => {
     // Estados para os toggles (switches)
     const [detecaoSegundoPlano, setDetecaoSegundoPlano] = useState(true);
     const [flashLed, setFlashLed] = useState(true);

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Bell, Baby, AlertTriangle, DoorClosed, Dog, Volume2 } from 'lucide-react';
 
 export function getSoundIcon(soundName?: string, size: number = 22) {
