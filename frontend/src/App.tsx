@@ -267,15 +267,19 @@ export function App() {
     // Transformar os eventos do backend para o formato
     // utilizado pela tela de histórico.
 
-    const eventosVisiveis = eventos.filter(
-        evento => !idsExcluidos.includes(evento.id)
+    const eventosVisiveis = (Array.isArray(eventos) ? eventos : []).filter(
+        (evento): evento is EventoSonoroResponse =>
+            Boolean(evento) &&
+            !idsExcluidos.includes(evento.id) &&
+            Boolean(evento.tipoSom?.nomeSom) &&
+            Boolean(evento.ambiente?.nomeAmbiente)
     );
 
     const historico = eventosVisiveis.map(evento => ({
 
         id: String(evento.id),
 
-        name: evento.tipoSom.nomeSom,
+        name: evento.tipoSom?.nomeSom ?? 'Som não identificado',
 
         timestamp: formatarDataHora(evento.dataHora),
 
@@ -283,14 +287,14 @@ export function App() {
 
         level: 'Não classificado',
 
-        environment: evento.ambiente.nomeAmbiente
+        environment: evento.ambiente?.nomeAmbiente ?? ambienteAtual
     }));
 
     const ambientesDisponiveis = Array.from(
         new Set([
             ambienteAtual,
             ...eventosVisiveis.map(
-                evento => evento.ambiente.nomeAmbiente
+                evento => evento.ambiente?.nomeAmbiente ?? ambienteAtual
             )
         ])
     );
@@ -337,7 +341,11 @@ export function App() {
 
             eventosVistos.current = {
                 chave,
-                ids: new Set(eventos.map(evento => evento.id))
+                ids: new Set(
+                    (Array.isArray(eventos) ? eventos : [])
+                        .filter(Boolean)
+                        .map(evento => evento.id)
+                )
             };
 
             return;
@@ -345,8 +353,9 @@ export function App() {
 
         const vistos = eventosVistos.current.ids;
 
-        const novos = eventos.filter(
-            evento => !vistos.has(evento.id)
+        const novos = (Array.isArray(eventos) ? eventos : []).filter(
+            (evento): evento is EventoSonoroResponse =>
+                Boolean(evento) && !vistos.has(evento.id)
         );
 
         novos.forEach(evento => vistos.add(evento.id));
@@ -354,18 +363,20 @@ export function App() {
         if (!monitoramento.ativo) return;
 
         const novo = novos.find(
-            evento => evento.ambiente.id === ambiente.id
+            evento => evento.ambiente?.id === ambiente.id
         );
 
         if (!novo) return;
 
+        const nomeDoSom = novo.tipoSom?.nomeSom ?? 'Som detectado';
+
         setAlertaAtivo(anterior => anterior ?? {
             id: novo.id,
-            soundName: novo.tipoSom.nomeSom,
+            soundName: nomeDoSom,
             confidence: `${Math.round(novo.confianca)}%`,
             time: formatarDataHora(novo.dataHora),
-            environment: novo.ambiente.nomeAmbiente,
-            icon: getSoundIcon(novo.tipoSom.nomeSom)
+            environment: novo.ambiente?.nomeAmbiente || ambienteAtual,
+            icon: getSoundIcon(nomeDoSom)
         });
 
     }, [
@@ -1177,14 +1188,17 @@ export function App() {
         );
 
         const listaAlertas = eventosVisiveis
-            .filter(e => e.ambiente.nomeAmbiente === ambienteAtual)
-            .map(e => ({
-                id: e.id,
-                name: e.tipoSom.nomeSom,
-                confidence: `${Math.round(e.confianca)}%`,
-                time: formatarDataHora(e.dataHora),
-                icon: getSoundIcon(e.tipoSom.nomeSom)
-            }));
+            .filter(e => e.ambiente?.nomeAmbiente === ambienteAtual)
+            .map(e => {
+                const nomeSom = e.tipoSom?.nomeSom ?? 'Som detectado';
+                return {
+                    id: e.id,
+                    name: nomeSom,
+                    confidence: `${Math.round(e.confianca)}%`,
+                    time: formatarDataHora(e.dataHora),
+                    icon: getSoundIcon(nomeSom)
+                };
+            });
 
         const pronto =
             persistenciaHabilitada &&
@@ -1195,21 +1209,23 @@ export function App() {
 
         const abrirDetalhes = (evento: EventoSonoroResponse) => {
 
+            const nomeSom = evento.tipoSom?.nomeSom ?? 'Som detectado';
+
             setDetalhesAlertaSelecionado({
                 id: evento.id,
-                title: evento.tipoSom.nomeSom,
+                title: nomeSom,
                 confidence: `${Math.round(evento.confianca)}%`,
                 dateOrTime: formatarDataHora(evento.dataHora),
-                environment: evento.ambiente.nomeAmbiente,
-                icon: getSoundIcon(evento.tipoSom.nomeSom)
+                environment: evento.ambiente?.nomeAmbiente ?? ambienteAtual,
+                icon: getSoundIcon(nomeSom)
             });
 
             setDetalhesAlertaDesktop({
                 id: evento.id,
-                title: evento.tipoSom.nomeSom,
+                title: nomeSom,
                 confidence: evento.confianca,
                 dateOrTime: formatarDataHora(evento.dataHora),
-                environment: evento.ambiente.nomeAmbiente
+                environment: evento.ambiente?.nomeAmbiente ?? ambienteAtual
             });
 
             setAlertaAtivo(null);
