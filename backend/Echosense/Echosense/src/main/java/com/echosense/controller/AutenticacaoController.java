@@ -1,18 +1,15 @@
 package com.echosense.controller;
 
-
 import com.echosense.dto.DadosAutenticacao;
 import com.echosense.dto.DadosCadastroUsuario;
 import com.echosense.dto.DadosTokenJWT;
 import com.echosense.model.Usuario;
-import com.echosense.repository.UsuarioRepository;
 import com.echosense.service.TokenService;
+import com.echosense.service.UsuarioService;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,39 +19,31 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/auth")
 public class AutenticacaoController {
 
-    @Autowired
-    private AuthenticationManager manager;
+  private final AuthenticationManager manager;
+  private final TokenService tokenService;
+  private final UsuarioService usuarioService;
 
-    @Autowired
-    private TokenService tokenService;
+  public AutenticacaoController(AuthenticationManager manager,
+                                TokenService tokenService,
+                                UsuarioService usuarioService) {
+    this.manager = manager;
+    this.tokenService = tokenService;
+    this.usuarioService = usuarioService;
+  }
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+  @PostMapping("/login")
+  public ResponseEntity<DadosTokenJWT> efetuarLogin(@RequestBody @Valid DadosAutenticacao dados) {
+    var authenticationToken = new UsernamePasswordAuthenticationToken(dados.email(), dados.senha());
+    var authentication = manager.authenticate(authenticationToken);
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    var tokenJWT = tokenService.gerarToken((Usuario) authentication.getPrincipal());
 
-    @PostMapping("/login")
-    public ResponseEntity<DadosTokenJWT> efetuarLogin(@RequestBody @Valid DadosAutenticacao dados){
-        var authenticationToken = new UsernamePasswordAuthenticationToken(dados.email(), dados.senha());
-        var authentication = manager.authenticate(authenticationToken);
+    return ResponseEntity.ok(new DadosTokenJWT(tokenJWT));
+  }
 
-        var tokenJWT = tokenService.gerarToken((Usuario) authentication.getPrincipal());
-
-        return ResponseEntity.ok(new DadosTokenJWT(tokenJWT));
-    }
-
-    @PostMapping("/register")
-    public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroUsuario dados){
-        if (usuarioRepository.existsByEmail(dados.email())){
-            return ResponseEntity.badRequest().body("E-mail já cadastrado no sistema");
-        }
-
-        var senhaCriptografada = passwordEncoder.encode(dados.senha());
-        var novoUsuario = new Usuario(dados.nome(), dados.sobrenome(), dados.email(), senhaCriptografada);
-
-        usuarioRepository.save(novoUsuario);
-
-        return ResponseEntity.ok().build();
-    }
+  @PostMapping("/register")
+  public ResponseEntity<Void> cadastrar(@RequestBody @Valid DadosCadastroUsuario dados) {
+    usuarioService.cadastrar(dados);
+    return ResponseEntity.ok().build();
+  }
 }
