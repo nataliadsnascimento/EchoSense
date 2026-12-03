@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
@@ -10,11 +10,11 @@ export default defineConfig({
         ],
         proxy: {
             '/api': {
-                target: 'http://localhost:8080',
+                target: 'http://localhost:8082',
                 changeOrigin: true
             },
             '/auth': {
-                target: 'http://localhost:8080',
+                target: 'http://localhost:8082',
                 changeOrigin: true
             }
         }
