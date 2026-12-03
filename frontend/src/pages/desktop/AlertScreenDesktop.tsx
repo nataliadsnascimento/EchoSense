@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 import { Menu, Volume2 } from 'lucide-react';
@@ -8,7 +9,7 @@ interface AlertScreenDesktopProps {
     soundName?: string;
     confidence?: string;
     time?: string;
-    icon?: string;
+    icon?: ReactNode;
     onDismiss: () => void;
     onViewDetails: () => void;
     onNavigateToHome: () => void;

@@ -1,3 +1,27 @@
+import {
+    Bell,
+    Baby,
+    Siren,
+    AlertTriangle,
+    Dog,
+    Cat,
+    Bird,
+    DoorClosed,
+    Smartphone,
+    MessageSquare,
+    Hand,
+    Music,
+    Megaphone,
+    Car,
+    CloudRain,
+    CloudLightning,
+    Wind,
+    Flame,
+    Keyboard,
+    VolumeX,
+    Volume2
+} from 'lucide-react';
+
 const traducoes: Record<string, string> = {
     'Narration, monologue': 'Narração ou monólogo',
     'Middle Eastern music': 'Música do Oriente Médio',
@@ -121,18 +145,15 @@ export function traduzirSom(nome: string): string {
     return traducoes[nome.trim()] ?? nome;
 }
 
-export function getIconeSom(nome: string): string {
+export function getIconeSom(nome: string, size = 18) {
     const som = traduzirSom(nome).toLowerCase();
 
     if (som.includes('campainha')) {
-        return '🔔';
+        return <Bell size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('bebê') ||
-        som.includes('voz infantil')
-    ) {
-        return '👶';
+    if (som.includes('bebê') || som.includes('voz infantil')) {
+        return <Baby size={size} strokeWidth={2} />;
     }
 
     if (
@@ -141,14 +162,11 @@ export function getIconeSom(nome: string): string {
         som.includes('emergência') ||
         som.includes('incêndio')
     ) {
-        return '🚨';
+        return <Siren size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('explosão') ||
-        som.includes('disparo')
-    ) {
-        return '⚠️';
+    if (som.includes('explosão') || som.includes('disparo')) {
+        return <AlertTriangle size={size} strokeWidth={2} />;
     }
 
     if (
@@ -156,22 +174,19 @@ export function getIconeSom(nome: string): string {
         som.includes('latido') ||
         som.includes('rosnado')
     ) {
-        return '🐕';
+        return <Dog size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('gato') ||
-        som.includes('miado')
-    ) {
-        return '🐈';
+    if (som.includes('gato') || som.includes('miado')) {
+        return <Cat size={size} strokeWidth={2} />;
     }
 
     if (som.includes('pássaro')) {
-        return '🐦';
+        return <Bird size={size} strokeWidth={2} />;
     }
 
     if (som.includes('porta')) {
-        return '🚪';
+        return <DoorClosed size={size} strokeWidth={2} />;
     }
 
     if (
@@ -179,7 +194,7 @@ export function getIconeSom(nome: string): string {
         som.includes('celular') ||
         som.includes('notificação')
     ) {
-        return '📱';
+        return <Smartphone size={size} strokeWidth={2} />;
     }
 
     if (
@@ -188,14 +203,11 @@ export function getIconeSom(nome: string): string {
         som.includes('conversa') ||
         som.includes('narração')
     ) {
-        return '🗣️';
+        return <MessageSquare size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('palmas') ||
-        som.includes('aplausos')
-    ) {
-        return '👏';
+    if (som.includes('palmas') || som.includes('aplausos')) {
+        return <Hand size={size} strokeWidth={2} />;
     }
 
     if (
@@ -203,11 +215,11 @@ export function getIconeSom(nome: string): string {
         som.includes('canto') ||
         som.includes('instrumento')
     ) {
-        return '🎵';
+        return <Music size={size} strokeWidth={2} />;
     }
 
     if (som.includes('buzina')) {
-        return '📢';
+        return <Megaphone size={size} strokeWidth={2} />;
     }
 
     if (
@@ -215,38 +227,32 @@ export function getIconeSom(nome: string): string {
         som.includes('veículo') ||
         som.includes('trânsito')
     ) {
-        return '🚗';
+        return <Car size={size} strokeWidth={2} />;
     }
 
     if (som.includes('chuva')) {
-        return '🌧️';
+        return <CloudRain size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('trovão') ||
-        som.includes('tempestade')
-    ) {
-        return '⛈️';
+    if (som.includes('trovão') || som.includes('tempestade')) {
+        return <CloudLightning size={size} strokeWidth={2} />;
     }
 
     if (som.includes('vento')) {
-        return '💨';
+        return <Wind size={size} strokeWidth={2} />;
     }
 
     if (som.includes('fogo')) {
-        return '🔥';
+        return <Flame size={size} strokeWidth={2} />;
     }
 
-    if (
-        som.includes('teclado') ||
-        som.includes('digitação')
-    ) {
-        return '⌨️';
+    if (som.includes('teclado') || som.includes('digitação')) {
+        return <Keyboard size={size} strokeWidth={2} />;
     }
 
     if (som.includes('silêncio')) {
-        return '🔇';
+        return <VolumeX size={size} strokeWidth={2} />;
     }
 
-    return '🔊';
+    return <Volume2 size={size} strokeWidth={2} />;
 }

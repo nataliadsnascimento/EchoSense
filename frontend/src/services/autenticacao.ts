@@ -15,6 +15,13 @@ interface DadosCadastro {
     senha: string;
 }
 
+interface DadosAtualizacaoUsuario {
+    nome: string;
+    sobrenome: string;
+    email: string;
+    senha?: string;
+}
+
 interface DadosTokenJWT {
     token: string;
 }
@@ -44,6 +51,31 @@ configurarCallbackNaoAutorizado(() => {
     encerrarSessao();
 });
 
+async function finalizarSessaoComToken(token: string): Promise<UsuarioAutenticado> {
+    if (typeof token !== 'string' || !token.trim()) {
+        throw new Error('O servidor não retornou um token válido.');
+    }
+
+    const usuario = await requisicaoApi<UsuarioAutenticado>(
+        '/api/usuarios/me',
+        {
+            method: 'GET'
+        },
+        token
+    );
+
+    if (!usuario || !Number.isInteger(usuario.id)) {
+        throw new Error('Não foi possível recuperar os dados do usuário.');
+    }
+
+    tokenSessao = token;
+    usuarioSessao = usuario;
+    localStorage.setItem(STORAGE_TOKEN_KEY, token);
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuario));
+
+    return usuario;
+}
+
 export async function cadastrarUsuario(
     dados: DadosCadastro
 ): Promise<void> {
@@ -69,30 +101,83 @@ export async function realizarLogin(
         }
     );
 
-    const token = resposta?.token;
+    await finalizarSessaoComToken(resposta?.token);
+    return resposta.token;
+}
 
-    if (typeof token !== 'string' || !token.trim()) {
-        throw new Error('O servidor não retornou um token válido.');
+export async function realizarLoginComGoogle(
+    credential: string
+): Promise<UsuarioAutenticado> {
+    if (!credential || !credential.trim()) {
+        throw new Error('Credencial do Google não recebida.');
     }
 
-    const usuario = await requisicaoApi<UsuarioAutenticado>(
-        '/api/usuarios/me',
+    encerrarSessao();
+
+    const resposta = await requisicaoApi<DadosTokenJWT>(
+        '/auth/google',
         {
-            method: 'GET'
-        },
-        token
+            method: 'POST',
+            body: JSON.stringify({ credential })
+        }
     );
 
-    if (!usuario || !Number.isInteger(usuario.id)) {
-        throw new Error('Não foi possível recuperar os dados do usuário.');
+    return finalizarSessaoComToken(resposta?.token);
+}
+
+export async function redefinirSenha(
+    email: string,
+    novaSenha: string
+): Promise<void> {
+    try {
+        await requisicaoApi<void>(
+            '/auth/redefinir-senha',
+            {
+                method: 'POST',
+                body: JSON.stringify({ email: email.trim(), novaSenha })
+            }
+        );
+    } catch (error) {
+        if (error instanceof Error && error.message.includes('404')) {
+            throw new Error('Nenhuma conta encontrada com este e-mail.');
+        }
+        throw error;
+    }
+}
+
+export async function atualizarDadosUsuario(
+    id: number,
+    dados: DadosAtualizacaoUsuario
+): Promise<UsuarioAutenticado> {
+    const payload: Record<string, string> = {
+        nome: dados.nome.trim(),
+        sobrenome: dados.sobrenome.trim(),
+        email: dados.email.trim()
+    };
+
+    if (dados.senha && dados.senha.trim()) {
+        payload.senha = dados.senha;
     }
 
-    tokenSessao = token;
-    usuarioSessao = usuario;
-    localStorage.setItem(STORAGE_TOKEN_KEY, token);
-    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuario));
+    const atualizado = await requisicaoApi<UsuarioAutenticado>(
+        `/api/usuarios/${id}`,
+        {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        }
+    );
 
-    return token;
+    const usuarioNormalizado: UsuarioAutenticado = {
+        id: atualizado?.id ?? id,
+        nome: atualizado?.nome ?? payload.nome,
+        sobrenome: atualizado?.sobrenome ?? payload.sobrenome,
+        email: atualizado?.email ?? payload.email
+    };
+
+    usuarioSessao = usuarioNormalizado;
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuarioNormalizado));
+
+    return usuarioNormalizado;
 }
 
 export function obterToken(): string | null {

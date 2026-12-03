@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { obterToken } from '../services/autenticacao';
 
@@ -107,8 +107,8 @@ export function usePersistenciaSons(
     const [eventos, setEventos] =
         useState<EventoSonoroResponse[]>([]);
 
-    const [pendentesSincronizacao, setPendentesSincronizacao] =
-        useState<number>(() => lerFilaOffline().length);
+    const [itensPendentesSincronizacao, setItensPendentesSincronizacao] =
+        useState<SincronizacaoItemRequest[]>(() => lerFilaOffline());
 
     const [erro, setErro] =
         useState<string | null>(null);
@@ -117,12 +117,36 @@ export function usePersistenciaSons(
         useState(false);
 
     const ultimosRegistros = useRef(
-        new Map<string, number>()
+        new Map<string, {
+            instante: number;
+            confianca: number;
+        }>()
     );
+
+    const idsAlertaveis = useRef(new Set<number>());
 
     const registrando = useRef(
         new Set<string>()
     );
+
+    const sincronizarAgora = useCallback(async (): Promise<void> => {
+        const tokenAtual = obterToken();
+        const filaAtual = lerFilaOffline();
+
+        setItensPendentesSincronizacao(filaAtual);
+
+        if (!tokenAtual || filaAtual.length === 0) {
+            return;
+        }
+
+        if (!navigator.onLine) {
+            throw new Error('Sem conexão com a internet no momento.');
+        }
+
+        await sincronizarItens(filaAtual, tokenAtual);
+        salvarFilaOffline([]);
+        setItensPendentesSincronizacao([]);
+    }, []);
 
     // Limpar informações ao mudar de sessão
     useEffect(() => {
@@ -131,6 +155,7 @@ export function usePersistenciaSons(
         setErro(null);
 
         ultimosRegistros.current.clear();
+        idsAlertaveis.current.clear();
         registrando.current.clear();
     }, [token]);
 
@@ -156,7 +181,7 @@ export function usePersistenciaSons(
                         await sincronizarItens(filaPendente, token!);
                         salvarFilaOffline([]);
                         if (!cancelado) {
-                            setPendentesSincronizacao(0);
+                            setItensPendentesSincronizacao([]);
                         }
                     } catch {
                         // Mantém na fila para tentar novamente depois
@@ -224,42 +249,82 @@ export function usePersistenciaSons(
             !monitoramento.ativo
         ) return;
 
-        const melhorResultado = [...monitoramento.resultados]
-            .filter(resultado =>
+        if (confiancaMinima === null) return;
+
+        const resultados = [...monitoramento.resultados]
+            .sort((a, b) => b.pontuacao - a.pontuacao);
+
+        for (const resultado of resultados) {
+
+            const classe = resultado.classe.trim().toLowerCase();
+
+            if (classe === 'silence' || classe === 'noise') continue;
+
+            const selecionado =
                 contexto.indicesSons === null ||
-                contexto.indicesSons.includes(resultado.indice)
+                contexto.indicesSons.includes(resultado.indice);
+
+            // Sons nao selecionados tambem entram no historico.
+            // Preserva a opcao de 50% para sons selecionados.
+
+            const limiteHistorico = selecionado
+                ? Math.min(60, confiancaMinima)
+                : 60;
+
+            if (
+                !Number.isFinite(resultado.pontuacao) ||
+                resultado.pontuacao < limiteHistorico / 100 ||
+                resultado.pontuacao > 1
+            ) continue;
+
+            const confiancaAtual = resultado.pontuacao * 100;
+
+            const elegivelParaAlerta =
+                selecionado &&
+                confiancaAtual >= confiancaMinima;
+
+            const chave = `${contexto.ambiente.id}:${classe}`;
+            const agora = Date.now();
+
+            const ultimoRegistro =
+                ultimosRegistros.current.get(chave);
+
+            const atingiuConfiancaAlerta =
+                elegivelParaAlerta &&
+                ultimoRegistro !== undefined &&
+                ultimoRegistro.confianca < confiancaMinima;
+
+            if (
+                ultimoRegistro &&
+                agora - ultimoRegistro.instante < INTERVALO_REGISTRO &&
+                !atingiuConfiancaAlerta
+            ) continue;
+
+            if (registrando.current.has(chave)) continue;
+
+            registrando.current.add(chave);
+
+            const nomeSom = traduzirSom(resultado.classe);
+
+            const confianca = Number(
+                confiancaAtual.toFixed(2)
+            );
+
+            const dataHora =
+                formatarLocalDateTimeParaDto(new Date());
+
+            registrarEvento(
+                {
+                    tipoSom: nomeSom,
+                    nivelConfianca: confianca,
+                    idAmbiente: contexto.ambiente.id,
+                    dataHora
+                },
+                token
             )
-            .sort((a, b) => b.pontuacao - a.pontuacao)[0];
+                .then(evento => {
 
-        if (!melhorResultado) return;
-
-        if (
-            !Number.isFinite(melhorResultado.pontuacao) ||
-            confiancaMinima === null ||
-            melhorResultado.pontuacao < confiancaMinima / 100 ||
-            melhorResultado.pontuacao > 1
-        ) return;
-
-        const classe = melhorResultado.classe.trim().toLowerCase();
-
-        // Ignorar silêncio e ruídos genéricos
-        if (classe === 'silence' || classe === 'noise') return;
-
-        const chave = `${contexto.ambiente.id}:${classe}`;
-        const agora = Date.now();
-        const ultimoRegistro = ultimosRegistros.current.get(chave) || 0;
-
-        // Reduzir registros repetidos
-        if (agora - ultimoRegistro < INTERVALO_REGISTRO) return;
-
-        if (registrando.current.has(chave)) return;
-
-        registrando.current.add(chave);
-
-        const nomeSom = traduzirSom(melhorResultado.classe);
-        const confianca = Number((melhorResultado.pontuacao * 100).toFixed(2));
-        const dataHora = formatarLocalDateTimeParaDto(new Date());
-
+                    if (obterToken() !== token) return;
         if (!navigator.onLine) {
             ultimosRegistros.current.set(chave, Date.now());
             registrando.current.delete(chave);
@@ -284,37 +349,54 @@ export function usePersistenciaSons(
             .then(evento => {
                 if (obterToken() !== token) return;
 
-                ultimosRegistros.current.set(chave, Date.now());
+                    ultimosRegistros.current.set(chave, {
+                        instante: Date.now(),
+                        confianca: confiancaAtual
+                    });
 
-                setEventos(anteriores => [
-                    evento,
-                    ...anteriores.filter(item => item.id !== evento.id)
-                ]);
+                    if (elegivelParaAlerta) {
+                        idsAlertaveis.current.add(evento.id);
+                    }
 
-                setErro(null);
-            })
-            .catch(exception => {
-                if (obterToken() !== token) return;
+                    setEventos(anteriores => [
+                        evento,
+                        ...anteriores.filter(
+                            item => item.id !== evento.id
+                        )
+                    ]);
 
-                ultimosRegistros.current.set(chave, Date.now());
+                    setErro(null);
+                })
+                .catch(exception => {
 
-                enfileirarRegistroOffline(
-                    `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
-                    dataHora
-                );
-                setPendentesSincronizacao(lerFilaOffline().length);
+                    if (obterToken() !== token) return;
 
-                setErro(
-                    exception instanceof Error
-                        ? exception.message
-                        : 'Erro ao salvar detecção.'
-                );
-            })
-            .finally(() => {
-                if (obterToken() === token) {
-                    registrando.current.delete(chave);
-                }
-            });
+                    ultimosRegistros.current.set(chave, {
+                        instante: Date.now(),
+                        confianca: confiancaAtual
+                    });
+
+                    enfileirarRegistroOffline(
+                        `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
+                        dataHora
+                    );
+
+                    setItensPendentesSincronizacao(
+                        lerFilaOffline()
+                    );
+
+                    setErro(
+                        exception instanceof Error
+                            ? exception.message
+                            : 'Erro ao salvar deteccao.'
+                    );
+                })
+                .finally(() => {
+                    if (obterToken() === token) {
+                        registrando.current.delete(chave);
+                    }
+                });
+        }
     }, [
         habilitado,
         contexto,
@@ -327,8 +409,11 @@ export function usePersistenciaSons(
 
     return {
         eventos,
+        idsAlertaveis: idsAlertaveis.current,
         ambiente: contexto?.ambiente ?? null,
-        pendentesSincronizacao,
+        pendentesSincronizacao: itensPendentesSincronizacao.length,
+        itensPendentesSincronizacao,
+        sincronizarAgora,
         carregando,
         erro
     };

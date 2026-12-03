@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Home, Clock, Search, Bell, User, ChevronLeft } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -7,7 +8,7 @@ export interface AlertDetailItem {
     title: string;
     confidence: string;
     dateOrTime: string;
-    icon?: string;
+    icon?: ReactNode;
     environment?: string;
 }
 

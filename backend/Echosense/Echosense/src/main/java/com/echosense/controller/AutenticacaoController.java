@@ -1,9 +1,8 @@
 package com.echosense.controller;
 
-import com.echosense.dto.DadosAutenticacao;
-import com.echosense.dto.DadosCadastroUsuario;
-import com.echosense.dto.DadosTokenJWT;
+import com.echosense.dto.*;
 import com.echosense.model.Usuario;
+import com.echosense.service.GoogleAuthService;
 import com.echosense.service.TokenService;
 import com.echosense.service.UsuarioService;
 import jakarta.validation.Valid;
@@ -22,13 +21,16 @@ public class AutenticacaoController {
   private final AuthenticationManager manager;
   private final TokenService tokenService;
   private final UsuarioService usuarioService;
+  private final GoogleAuthService googleAuthService;
 
   public AutenticacaoController(AuthenticationManager manager,
                                 TokenService tokenService,
-                                UsuarioService usuarioService) {
+                                UsuarioService usuarioService,
+                                GoogleAuthService googleAuthService) {
     this.manager = manager;
     this.tokenService = tokenService;
     this.usuarioService = usuarioService;
+    this.googleAuthService = googleAuthService;
   }
 
   @PostMapping("/login")
@@ -44,6 +46,19 @@ public class AutenticacaoController {
   @PostMapping("/register")
   public ResponseEntity<Void> cadastrar(@RequestBody @Valid DadosCadastroUsuario dados) {
     usuarioService.cadastrar(dados);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/google")
+  public ResponseEntity<DadosTokenJWT> autenticarComGoogle(@RequestBody @Valid DadosAutenticacaoGoogleDto dados) {
+    Usuario usuario = googleAuthService.autenticarOuRegistrar(dados.credential());
+    var tokenJWT = tokenService.gerarToken(usuario);
+    return ResponseEntity.ok(new DadosTokenJWT(tokenJWT));
+  }
+
+  @PostMapping("/redefinir-senha")
+  public ResponseEntity<Void> redefinirSenha(@RequestBody @Valid DadosRedefinicaoSenha dados) {
+    usuarioService.redefinirSenha(dados.email(), dados.novaSenha());
     return ResponseEntity.ok().build();
   }
 }

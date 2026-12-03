@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import React, { useState } from 'react';
 import { ChevronLeft, Home, Clock, Search, Bell, User, Check } from 'lucide-react';
 
@@ -9,7 +10,7 @@ interface OfflineSyncProps {
         name: string;
         time: string;
         date?: string;
-        icon?: string;
+        icon?: ReactNode;
     }>;
     onSyncComplete?: () => void;
 }
