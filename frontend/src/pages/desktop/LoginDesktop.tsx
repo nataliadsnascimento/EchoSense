@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { GoogleLogin } from '@react-oauth/google';
 
 import logoIcon from '../../assets/som.png';
-import { realizarLogin } from '../../services/autenticacao';
+import {
+    realizarLogin,
+    realizarLoginComGoogle,
+    redefinirSenha
+} from '../../services/autenticacao';
 
 interface Props {
     onLoginSuccess: (email: string) => void;
@@ -10,15 +15,24 @@ interface Props {
 }
 
 export function LoginDesktop({
-    onLoginSuccess,
-    onGoToSignup
-}: Props) {
+                                 onLoginSuccess,
+                                 onGoToSignup
+                             }: Props) {
 
     const [showPassword, setShowPassword] = useState(false);
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState('');
+
+    // Estados do modal de redefinição de senha
+    const [modalRecuperacaoAberto, setModalRecuperacaoAberto] = useState(false);
+    const [emailRecuperacao, setEmailRecuperacao] = useState('');
+    const [novaSenha, setNovaSenha] = useState('');
+    const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
+    const [redefinindo, setRedefinindo] = useState(false);
+    const [erroRecuperacao, setErroRecuperacao] = useState('');
+    const [sucessoRecuperacao, setSucessoRecuperacao] = useState('');
 
     async function handleLogin(e: FormEvent<HTMLFormElement>) {
 
@@ -57,6 +71,86 @@ export function LoginDesktop({
         } finally {
 
             setCarregando(false);
+        }
+    }
+
+    async function handleGoogleSuccess(credential?: string) {
+
+        if (carregando) return;
+
+        if (!credential) {
+            setErro('Não foi possível obter a credencial do Google.');
+            return;
+        }
+
+        setCarregando(true);
+        setErro('');
+
+        try {
+
+            const usuario = await realizarLoginComGoogle(credential);
+            onLoginSuccess(usuario.email);
+
+        } catch (error) {
+
+            setErro(
+                error instanceof Error
+                    ? error.message
+                    : 'Não foi possível realizar o login com o Google.'
+            );
+
+        } finally {
+
+            setCarregando(false);
+        }
+    }
+
+    function abrirModalRecuperacao() {
+        setEmailRecuperacao(email.trim());
+        setNovaSenha('');
+        setConfirmarNovaSenha('');
+        setErroRecuperacao('');
+        setSucessoRecuperacao('');
+        setModalRecuperacaoAberto(true);
+    }
+
+    async function handleRedefinirSenha(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (redefinindo) return;
+
+        setErroRecuperacao('');
+        setSucessoRecuperacao('');
+
+        if (!emailRecuperacao.trim()) {
+            setErroRecuperacao('Informe o e-mail da sua conta.');
+            return;
+        }
+
+        if (novaSenha.length < 6) {
+            setErroRecuperacao('A nova senha deve ter no mínimo 6 caracteres.');
+            return;
+        }
+
+        if (novaSenha !== confirmarNovaSenha) {
+            setErroRecuperacao('As senhas não coincidem.');
+            return;
+        }
+
+        setRedefinindo(true);
+
+        try {
+            await redefinirSenha(emailRecuperacao.trim(), novaSenha);
+            setSucessoRecuperacao('Senha redefinida com sucesso! Você já pode entrar.');
+            setEmail(emailRecuperacao.trim());
+            setSenha('');
+        } catch (error) {
+            setErroRecuperacao(
+                error instanceof Error
+                    ? error.message
+                    : 'Não foi possível redefinir a senha.'
+            );
+        } finally {
+            setRedefinindo(false);
         }
     }
 
@@ -161,7 +255,7 @@ export function LoginDesktop({
                 <div className="text-center mb-12">
 
                     <h2 className="text-4xl font-bold text-[#4A2E7A] mb-3">
-                        Olá, que bom te ver aqui! 👋
+                        Olá, que bom te ver aqui!
                     </h2>
 
                     <p className="text-gray-500 text-base">
@@ -196,7 +290,7 @@ export function LoginDesktop({
                             onChange={(e) =>
                                 setEmail(e.target.value)
                             }
-                            placeholder="seu@gmail.com"
+                            placeholder="nome@exemplo.com"
                             className="w-full px-5 py-4 rounded-xl border border-gray-200 text-base text-gray-800 focus:outline-none focus:border-[#5D4A88] focus:ring-2 focus:ring-[#5D4A88]/20 bg-gray-50 transition-all"
                         />
 
@@ -281,9 +375,8 @@ export function LoginDesktop({
 
                             <button
                                 type="button"
-                                disabled
-                                title="Recuperação de senha ainda não integrada"
-                                className="text-sm font-bold text-[#4A2E7A] opacity-50 cursor-not-allowed"
+                                onClick={abrirModalRecuperacao}
+                                className="text-sm font-bold text-[#4A2E7A] hover:underline cursor-pointer"
                             >
                                 Esqueceu a senha?
                             </button>
@@ -308,7 +401,7 @@ export function LoginDesktop({
                     <button
                         type="submit"
                         disabled={carregando}
-                        className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg mt-4 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
 
                         {carregando
@@ -331,51 +424,21 @@ export function LoginDesktop({
 
                 </div>
 
-                {/* Google: aguardando integração com o backend */}
+                {/* Botão do Google para Desktop */}
 
-                <div className="max-w-md mx-auto w-full">
+                <div className="max-w-md mx-auto w-full flex justify-center">
 
-                    <button
-                        type="button"
-                        disabled
-                        title="Autenticação Google ainda não conectada ao backend"
-                        className="w-full bg-white border border-gray-200 text-gray-700 py-4 rounded-xl font-bold text-base flex items-center justify-center gap-3 shadow-sm opacity-50 cursor-not-allowed"
-                    >
-
-                        <svg
-                            className="w-6 h-6"
-                            viewBox="0 0 24 24"
-                        >
-
-                            <path
-                                fill="#4285F4"
-                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.41 3.68v3.05h3.88c2.27-2.09 3.57-5.17 3.57-8.73z"
-                            />
-
-                            <path
-                                fill="#34A853"
-                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.13 0-5.78-2.11-6.74-4.96H1.27v3.14C3.24 21.3 7.28 24 12 24z"
-                            />
-
-                            <path
-                                fill="#FBBC05"
-                                d="M5.26 14.24a7.2 7.2 0 010-4.48V6.62H1.27a12 12 0 000 10.76z"
-                            />
-
-                            <path
-                                fill="#EA4335"
-                                d="M12 4.75c1.77 0 3.35.61 4.6 1.81l3.44-3.44C16.95 1.18 14.65 0 12 0 7.28 0 3.24 2.7 1.27 6.62l3.99 3.14C6.21 6.91 8.87 4.75 12 4.75z"
-                            />
-
-                        </svg>
-
-                        Google
-
-                    </button>
-
-                    <p className="text-xs text-center text-gray-400 mt-2">
-                        Integração com o Google pendente.
-                    </p>
+                    <GoogleLogin
+                        onSuccess={(credentialResponse) => {
+                            void handleGoogleSuccess(credentialResponse.credential);
+                        }}
+                        onError={() => {
+                            setErro('Não foi possível concluir o login com o Google.');
+                        }}
+                        width="380"
+                        text="signin_with"
+                        shape="pill"
+                    />
 
                 </div>
 
@@ -388,7 +451,7 @@ export function LoginDesktop({
                     <button
                         type="button"
                         onClick={onGoToSignup}
-                        className="text-[#4A2E7A] font-bold hover:underline"
+                        className="text-[#4A2E7A] font-bold hover:underline cursor-pointer"
                     >
                         Cadastre-se
                     </button>
@@ -396,6 +459,99 @@ export function LoginDesktop({
                 </div>
 
             </div>
+
+            {/* Modal Redefinir Senha */}
+            {modalRecuperacaoAberto && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+                        <div className="flex items-center justify-between mb-2">
+                            <h3 className="text-xl font-bold text-[#4A2E7A]">Redefinir senha</h3>
+                            <button
+                                type="button"
+                                onClick={() => setModalRecuperacaoAberto(false)}
+                                className="text-gray-400 hover:text-gray-600 text-lg font-bold px-2 cursor-pointer"
+                                aria-label="Fechar"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <p className="text-sm text-gray-500 mb-5">
+                            Informe o e-mail da sua conta e escolha uma nova senha.
+                        </p>
+
+                        <form onSubmit={handleRedefinirSenha} className="flex flex-col gap-4">
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">E-mail</label>
+                                <input
+                                    type="email"
+                                    required
+                                    value={emailRecuperacao}
+                                    onChange={(e) => setEmailRecuperacao(e.target.value)}
+                                    placeholder="nome@exemplo.com"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">Nova senha</label>
+                                <input
+                                    type="password"
+                                    required
+                                    minLength={6}
+                                    value={novaSenha}
+                                    onChange={(e) => setNovaSenha(e.target.value)}
+                                    placeholder="Mínimo de 6 caracteres"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">Confirmar nova senha</label>
+                                <input
+                                    type="password"
+                                    required
+                                    minLength={6}
+                                    value={confirmarNovaSenha}
+                                    onChange={(e) => setConfirmarNovaSenha(e.target.value)}
+                                    placeholder="Repita a nova senha"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            {erroRecuperacao && (
+                                <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl">
+                                    {erroRecuperacao}
+                                </p>
+                            )}
+
+                            {sucessoRecuperacao && (
+                                <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+                                    {sucessoRecuperacao}
+                                </p>
+                            )}
+
+                            <div className="flex gap-3 mt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setModalRecuperacaoAberto(false)}
+                                    className="flex-1 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                                >
+                                    {sucessoRecuperacao ? 'Voltar ao login' : 'Cancelar'}
+                                </button>
+                                {!sucessoRecuperacao && (
+                                    <button
+                                        type="submit"
+                                        disabled={redefinindo}
+                                        className="flex-1 py-3 rounded-xl bg-[#4A2E7A] hover:bg-[#382360] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {redefinindo ? 'Salvando...' : 'Salvar senha'}
+                                    </button>
+                                )}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

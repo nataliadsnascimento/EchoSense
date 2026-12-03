@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { obterToken } from '../services/autenticacao';
 
@@ -107,8 +107,8 @@ export function usePersistenciaSons(
     const [eventos, setEventos] =
         useState<EventoSonoroResponse[]>([]);
 
-    const [pendentesSincronizacao, setPendentesSincronizacao] =
-        useState<number>(() => lerFilaOffline().length);
+    const [itensPendentesSincronizacao, setItensPendentesSincronizacao] =
+        useState<SincronizacaoItemRequest[]>(() => lerFilaOffline());
 
     const [erro, setErro] =
         useState<string | null>(null);
@@ -123,6 +123,25 @@ export function usePersistenciaSons(
     const registrando = useRef(
         new Set<string>()
     );
+
+    const sincronizarAgora = useCallback(async (): Promise<void> => {
+        const tokenAtual = obterToken();
+        const filaAtual = lerFilaOffline();
+
+        setItensPendentesSincronizacao(filaAtual);
+
+        if (!tokenAtual || filaAtual.length === 0) {
+            return;
+        }
+
+        if (!navigator.onLine) {
+            throw new Error('Sem conexão com a internet no momento.');
+        }
+
+        await sincronizarItens(filaAtual, tokenAtual);
+        salvarFilaOffline([]);
+        setItensPendentesSincronizacao([]);
+    }, []);
 
     // Limpar informações ao mudar de sessão
     useEffect(() => {
@@ -156,7 +175,7 @@ export function usePersistenciaSons(
                         await sincronizarItens(filaPendente, token!);
                         salvarFilaOffline([]);
                         if (!cancelado) {
-                            setPendentesSincronizacao(0);
+                            setItensPendentesSincronizacao([]);
                         }
                     } catch {
                         // Mantém na fila para tentar novamente depois
@@ -290,7 +309,7 @@ export function usePersistenciaSons(
                     `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
                     dataHora
                 );
-                setPendentesSincronizacao(lerFilaOffline().length);
+                setItensPendentesSincronizacao(lerFilaOffline());
 
                 setErro(
                     exception instanceof Error
@@ -316,7 +335,9 @@ export function usePersistenciaSons(
     return {
         eventos,
         ambiente: contexto?.ambiente ?? null,
-        pendentesSincronizacao,
+        pendentesSincronizacao: itensPendentesSincronizacao.length,
+        itensPendentesSincronizacao,
+        sincronizarAgora,
         carregando,
         erro
     };

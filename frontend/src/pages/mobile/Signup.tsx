@@ -88,7 +88,7 @@ export function Signup({ onSignupSuccess, onGoToLogin }: Props) {
                         <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">E-mail</label>
                         <input
                             type="email" name="email" required autoComplete="email"
-                            placeholder="seu@gmail.com"
+                            placeholder="nome@exemplo.com"
                             className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50/50"
                         />
                     </div>

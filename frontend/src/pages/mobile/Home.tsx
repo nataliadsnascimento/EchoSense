@@ -1,17 +1,17 @@
 import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
 import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { BottomNav } from '../../components/BottomNav';
 import {
     Home as HomeIcon,
-    Clock,
-    Search,
-    Bell,
-    User,
     Briefcase,
     MapPin,
     Pause,
     Play,
     ChevronRight,
-    Volume2
+    Volume2,
+    RefreshCw,
+    User,
+    Bell
 } from 'lucide-react';
 
 interface HomeProps {
@@ -21,6 +21,7 @@ interface HomeProps {
     onConfigurarAmbiente: () => void;
     pronto: boolean;
     userName?: string;
+    pendentesSincronizacao?: number;
     onOpenSidebar: () => void;
     onNavigateToDetect: () => void;
     onNavigateToHistory?: () => void;
@@ -30,14 +31,14 @@ interface HomeProps {
 export function Home({
                          userName = 'Usuário',
                          onOpenSidebar,
-                         onNavigateToDetect,
                          onNavigateToHistory,
                          onNavigate,
                          ambiente,
                          monitoramento,
                          eventos,
                          onConfigurarAmbiente,
-                         pronto
+                         pronto,
+                         pendentesSincronizacao = 0
                      }: HomeProps) {
     const isMonitoring = monitoramento.ativo;
 
@@ -117,6 +118,40 @@ export function Home({
                         className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5D4A88] hover:underline cursor-pointer"
                     >
                         Trocar ambiente
+                        <ChevronRight size={15} strokeWidth={2.2} />
+                    </button>
+                </div>
+
+                {/* Card Sincronização */}
+                <div className="bg-white rounded-[20px] p-3.5 shadow-sm border border-gray-100 mb-3.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                pendentesSincronizacao > 0
+                                    ? 'bg-amber-50 text-amber-600'
+                                    : 'bg-[#F3EFFA] text-[#5D4A88]'
+                            }`}
+                        >
+                            <RefreshCw size={18} strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide block">
+                                Sincronização
+                            </span>
+                            <p className="text-xs font-bold text-gray-800 truncate">
+                                {pendentesSincronizacao > 0
+                                    ? `${pendentesSincronizacao} ${pendentesSincronizacao === 1 ? 'evento pendente' : 'eventos pendentes'}`
+                                    : 'Tudo sincronizado'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => onNavigate?.('sincronizacao-offline')}
+                        className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5D4A88] hover:underline shrink-0 cursor-pointer"
+                    >
+                        Ver sincronização
                         <ChevronRight size={15} strokeWidth={2.2} />
                     </button>
                 </div>
@@ -232,54 +267,7 @@ export function Home({
                 </div>
             </div>
 
-            {/* Navegação Inferior */}
-            <nav className="absolute bottom-0 left-0 right-0 h-16 bg-white border-t border-purple-50 grid grid-cols-5 items-center justify-items-center px-1 z-20 shadow-md">
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('inicio')}
-                    className="flex flex-col items-center gap-0.5 cursor-pointer"
-                >
-                    <div className="bg-[#EEE8FC] px-3.5 py-1 rounded-full flex items-center justify-center">
-                        <HomeIcon size={18} className="text-[#5C3C92]" />
-                    </div>
-                    <span className="text-[10px] font-bold text-[#5C3C92]">Início</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => {
-                        onNavigateToHistory?.();
-                        onNavigate?.('historico');
-                    }}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Clock size={20} />
-                    <span className="text-[10px] font-medium">Histórico</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={onNavigateToDetect}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Search size={20} />
-                    <span className="text-[10px] font-medium">Detectar</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('alertas')}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Bell size={20} />
-                    <span className="text-[10px] font-medium">Alertas</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('perfil')}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <User size={20} />
-                    <span className="text-[10px] font-medium">Perfil</span>
-                </button>
-            </nav>
+            <BottomNav activeTab="inicio" onNavigate={onNavigate} />
         </div>
     );
 }

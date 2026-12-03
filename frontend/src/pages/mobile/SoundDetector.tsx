@@ -1,6 +1,7 @@
 import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
 import { traduzirSom, getIconeSom } from '../../services/sons';
-import { ChevronLeft, Bell, Home, Clock, Search, User } from 'lucide-react';
+import { BottomNav } from '../../components/BottomNav';
+import { ChevronLeft, Pause, Play, Volume2 } from 'lucide-react';
 
 interface DetectarSonsProps {
     onBack?: () => void;
@@ -9,150 +10,159 @@ interface DetectarSonsProps {
     pronto: boolean;
 }
 
-export const SoundDetector = ({ onBack, onNavigate, monitoramento, pronto }: DetectarSonsProps) => {
-    const detectedSounds = monitoramento.resultados.map(item => ({
-        id: item.indice,
-        title: traduzirSom(item.classe),
-        confidence: Math.round(item.pontuacao * 100),
-        time: '',
-        icon: getIconeSom(item.classe),
-        isAlarm: false
-    }));
+export const SoundDetector = ({
+                                  onBack,
+                                  onNavigate,
+                                  monitoramento,
+                                  pronto
+                              }: DetectarSonsProps) => {
+    const isMonitoring = monitoramento.ativo;
+
+    const detectedSounds = (Array.isArray(monitoramento.resultados) ? monitoramento.resultados : []).map(
+        (item) => ({
+            id: item.indice,
+            title: traduzirSom(item.classe),
+            confidence: Math.round(item.pontuacao * 100),
+            time: '',
+            icon: getIconeSom(item.classe),
+            isAlarm: false
+        })
+    );
+
     return (
-        <div className="onboarding-screen" style={{ display: 'flex', flexDirection: 'column', height: '100%', paddingBottom: 0 }}>
-            <div
-                style={{
-                    height: 28,
-                    backgroundColor: 'var(--purple)',
-                    margin: '0 -22px 12px',
-                    width: 'calc(100% + 44px)',
-                    flexShrink: 0
-                }}
-            />
+        <div className="flex-1 bg-[#F8F7FA] flex flex-col font-sans relative overflow-hidden">
+            <div className="w-full h-7 bg-[#4C3B78] shrink-0" />
 
-            <div className="onboarding-header" style={{ marginBottom: 16, marginTop: 4, alignItems: 'center', display: 'flex' }}>
-                <button
-                    className="icon-button"
-                    style={{ width: 44, height: 44, flexShrink: 0, transform: 'translate(16px, 40px)' }}
-                    onClick={onBack}
-                >
-                    <ChevronLeft size={26} />
-                </button>
-                <div style={{ textAlign: 'center', flex: 1, marginRight: 44, transform: 'translateY(48px)' }}>
-                    <h1 style={{ color: 'var(--purple)', fontSize: 22, fontWeight: 700, margin: 0, lineHeight: 1.2 }}>
-                        Sons detectados
-                    </h1>
-                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>{monitoramento.ativo ? 'Em tempo real' : 'Monitoramento pausado'}</span>
-                </div>
-            </div>
-
-            <div className="onboarding-content" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', paddingBottom: 8, marginTop: 32 }}>
-                <div
-                    className="info-card"
-                    style={{
-                        padding: 0,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        border: '1.5px solid var(--border)',
-                        borderRadius: 20,
-                        boxShadow: '0 4px 14px rgba(76, 52, 138, 0.08)'
-                    }}
-                >
-                    <button disabled={!pronto && !monitoramento.ativo} className="m-3 p-3 bg-[#5D4A88] rounded-xl text-white font-bold text-xs" onClick={() => monitoramento.ativo ? void monitoramento.parar() : monitoramento.iniciar()}>
-                        {monitoramento.ativo ? 'Pausar monitoramento' : 'Iniciar monitoramento'}
+            <div className="flex-1 p-4 pb-24 overflow-y-auto">
+                {/* Cabeçalho */}
+                <div className="flex items-center justify-between mb-5 mt-2">
+                    <button
+                        type="button"
+                        onClick={onBack}
+                        aria-label="Voltar"
+                        className="p-1.5 rounded-xl text-gray-700 hover:text-[#5D4A88] hover:bg-purple-50 transition-colors cursor-pointer"
+                    >
+                        <ChevronLeft size={22} strokeWidth={2.2} />
                     </button>
-                    {monitoramento.erro && <p role="alert" className="p-3 text-xs text-red-600">{monitoramento.erro}</p>}
-                    {!detectedSounds.length && <p className="p-4 text-xs text-gray-500">Nenhum som identificado no momento.</p>}
-                    {detectedSounds.map((item, index) => (
-                        <div
-                            key={item.id}
-                            className="event-card"
-                            style={{
-                                borderRadius: 0,
-                                border: 'none',
-                                borderBottom: index < detectedSounds.length - 1 ? '1px solid var(--border)' : 'none',
-                                padding: '14px 16px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 14
-                            }}
+
+                    <div className="text-center">
+                        <h1 className="text-lg font-bold text-[#5D4A88] tracking-tight leading-tight">
+                            Sons detectados
+                        </h1>
+                        <span className="text-[11px] text-gray-400">
+                            {isMonitoring ? 'Em tempo real' : 'Monitoramento pausado'}
+                        </span>
+                    </div>
+
+                    <div className="w-8" />
+                </div>
+
+                {/* Card de controle */}
+                <div className="bg-white rounded-[24px] p-4 shadow-sm border border-gray-100 mb-4">
+                    <div className="flex justify-between items-start gap-2 mb-3">
+                        <div>
+                            <h2 className="text-xs font-bold text-gray-800">Monitoramento de sons</h2>
+                            <p className="text-[11px] text-gray-400 mt-0.5">
+                                Mantenha o aplicativo aberto para detectar sons.
+                            </p>
+                        </div>
+                        <span
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 shrink-0 ${
+                                isMonitoring
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}
                         >
-                            <div
-                                className="event-icon"
-                                style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 14,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    background: item.isAlarm ? '#fde8e8' : '#f0ebfb',
-                                    color: item.isAlarm ? '#d9534f' : 'var(--purple)',
-                                    padding: 0
-                                }}
-                            >
-                                {item.icon}
-                            </div>
+                            <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                    isMonitoring ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                                }`}
+                            />
+                            {isMonitoring ? 'Ativo' : 'Pausado'}
+                        </span>
+                    </div>
 
-                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                <strong style={{ fontSize: 15, color: 'var(--text)' }}>{item.title}</strong>
-                                <small style={{ color: 'var(--muted)', fontSize: 12 }}>Confiança: {item.confidence}%</small>
-                            </div>
+                    {monitoramento.erro && (
+                        <p role="alert" className="text-xs text-red-600 mb-2.5">
+                            {monitoramento.erro}
+                        </p>
+                    )}
 
-                            <span style={{
-                                fontSize: 12,
-                                color: 'var(--muted)',
-                                whiteSpace: 'nowrap',
-                                alignSelf: 'center',
-                                marginLeft: 'auto'
-                            }}>
-                                {item.time}
+                    <button
+                        type="button"
+                        disabled={!pronto && !isMonitoring}
+                        onClick={() => (isMonitoring ? void monitoramento.parar() : monitoramento.iniciar())}
+                        className={`w-full py-3 rounded-xl font-bold text-xs border cursor-pointer transition-colors flex items-center justify-center gap-2 ${
+                            isMonitoring
+                                ? 'bg-[#F3EFFA] hover:bg-[#E7DDF8] border-purple-200 text-[#5D4A88]'
+                                : 'bg-[#5D4A88] hover:bg-[#4C3B78] text-white border-transparent shadow-sm'
+                        } disabled:opacity-50`}
+                    >
+                        {isMonitoring ? (
+                            <>
+                                <Pause size={15} strokeWidth={2.3} />
+                                <span>Pausar monitoramento</span>
+                            </>
+                        ) : (
+                            <>
+                                <Play size={15} strokeWidth={2.3} />
+                                <span>Iniciar monitoramento</span>
+                            </>
+                        )}
+                    </button>
+                </div>
+
+                {/* Resultados em tempo real em cards individuais */}
+                <div className="flex flex-col gap-2.5">
+                    {detectedSounds.length === 0 ? (
+                        <div className="bg-white/70 border border-dashed border-purple-100 rounded-2xl py-8 px-4 flex flex-col items-center justify-center text-center">
+                            <div className="w-10 h-10 rounded-full bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center mb-2">
+                                <Volume2 size={18} strokeWidth={1.8} />
+                            </div>
+                            <p className="text-xs font-medium text-gray-500">
+                                Nenhum som identificado no momento.
+                            </p>
+                            <span className="text-[11px] text-gray-400 mt-0.5">
+                                Os sons detectados aparecerão aqui em tempo real.
                             </span>
                         </div>
-                    ))}
+                    ) : (
+                        detectedSounds.map((item) => (
+                            <div
+                                key={item.id}
+                                className="bg-white rounded-[20px] p-3.5 shadow-xs border border-gray-100 flex items-center justify-between gap-3"
+                            >
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div
+                                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                            item.isAlarm
+                                                ? 'bg-red-50 text-red-600'
+                                                : 'bg-[#F3EFFA] text-[#5D4A88]'
+                                        }`}
+                                    >
+                                        {item.icon}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h3 className="text-xs font-bold text-gray-800 truncate">
+                                            {item.title}
+                                        </h3>
+                                        <span className="text-[11px] text-gray-400">
+                                            Confiança: {item.confidence}%
+                                        </span>
+                                    </div>
+                                </div>
+                                {item.time && (
+                                    <span className="text-[11px] text-gray-400 font-medium shrink-0">
+                                        {item.time}
+                                    </span>
+                                )}
+                            </div>
+                        ))
+                    )}
                 </div>
             </div>
 
-            <nav style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(5, 1fr)',
-                alignItems: 'center',
-                justifyItems: 'center',
-                height: 76,
-                borderTop: '1px solid var(--border)',
-                margin: '8px -22px 0px',
-                background: 'white',
-                paddingTop: 8,
-                paddingBottom: 16
-            }}>
-                <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('inicio')}>
-                    <Home size={22} style={{ color: 'var(--muted)' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Início</span>
-                </button>
-
-                <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('historico')}>
-                    <Clock size={22} style={{ color: 'var(--muted)' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Histórico</span>
-                </button>
-
-                <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }}>
-                    <div style={{ background: '#eee8fc', borderRadius: 16, padding: '4px 14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Search size={20} style={{ color: 'var(--purple)' }} />
-                    </div>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)' }}>Detectar</span>
-                </button>
-
-                <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('alertas')}>
-                    <Bell size={22} style={{ color: 'var(--muted)' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Alertas</span>
-                </button>
-
-                <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('perfil')}>
-                    <User size={22} style={{ color: 'var(--muted)' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Perfil</span>
-                </button>
-            </nav>
+            <BottomNav activeTab="detectar" onNavigate={onNavigate} />
         </div>
     );
 };
