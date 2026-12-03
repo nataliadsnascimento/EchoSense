@@ -5,8 +5,9 @@ export interface AmbienteResponse {
     id: number;
     nomeAmbiente: string;
     tipoAmbiente: string;
-    idUsuario?: number;
-    idConfiguracao?: number;
+    idUsuario?: number | null;
+    idConfiguracao?: number | null;
+    padrao?: boolean;
 }
 
 export interface AmbienteRequest {
@@ -69,22 +70,31 @@ export async function criarAmbiente(
     );
 }
 
-// Recuperar ambiente existente ou cadastrar
+// Recuperar ambiente próprio do usuário ou cadastrar
 export async function obterOuCriarAmbiente(
     nome: string,
     tipo: string,
     idConfiguracao?: number
 ): Promise<AmbienteResponse> {
+    const usuario = obterUsuario();
+
+    if (!usuario) {
+        throw new Error('Usuário não autenticado.');
+    }
+
     const ambientes = await listarAmbientes();
 
-    const existente = ambientes.find(
+    const existenteDoUsuario = ambientes.find(
         (ambiente) =>
+            !ambiente.padrao &&
+            typeof ambiente.idUsuario === 'number' &&
+            ambiente.idUsuario === usuario.id &&
             ambiente.nomeAmbiente.toLowerCase() === nome.trim().toLowerCase() &&
             ambiente.tipoAmbiente.toLowerCase() === tipo.trim().toLowerCase()
     );
 
-    if (existente) {
-        return existente;
+    if (existenteDoUsuario) {
+        return existenteDoUsuario;
     }
 
     return criarAmbiente({
