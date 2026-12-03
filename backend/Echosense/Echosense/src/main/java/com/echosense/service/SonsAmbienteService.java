@@ -24,25 +24,42 @@ public class SonsAmbienteService {
     this.repository = repository;
   }
 
-  private Ambiente buscarAmbiente(Long id, Usuario usuario) {
+  private Ambiente buscarAmbienteLeitura(Long id, Usuario usuario) {
 
     if (usuario == null) {
       throw new ResponseStatusException(
-          HttpStatus.UNAUTHORIZED,
-          "Usuário não autenticado"
+              HttpStatus.UNAUTHORIZED,
+              "Usuário não autenticado"
       );
     }
 
     Ambiente ambiente = repository.findById(id)
-        .orElseThrow(() -> new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Ambiente não encontrado"
-        ));
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Ambiente não encontrado"
+            ));
 
-    if (!Objects.equals(ambiente.getUsuario().getId(), usuario.getId())) {
+    boolean pertenceAoUsuario = ambiente.getUsuario() != null &&
+            Objects.equals(ambiente.getUsuario().getId(), usuario.getId());
+
+    if (!ambiente.isPadrao() && !pertenceAoUsuario) {
       throw new ResponseStatusException(
-          HttpStatus.FORBIDDEN,
-          "Acesso não autorizado"
+              HttpStatus.FORBIDDEN,
+              "Acesso não autorizado"
+      );
+    }
+
+    return ambiente;
+  }
+
+  private Ambiente buscarAmbienteEditavel(Long id, Usuario usuario) {
+
+    Ambiente ambiente = buscarAmbienteLeitura(id, usuario);
+
+    if (ambiente.isPadrao()) {
+      throw new ResponseStatusException(
+              HttpStatus.FORBIDDEN,
+              "Ambientes padrão não podem ser alterados"
       );
     }
 
@@ -52,7 +69,7 @@ public class SonsAmbienteService {
   @Transactional(readOnly = true)
   public List<Integer> consultar(Long id, Usuario usuario) {
 
-    Ambiente ambiente = buscarAmbiente(id, usuario);
+    Ambiente ambiente = buscarAmbienteLeitura(id, usuario);
 
     String sons = ambiente.getSonsMonitorados();
 
@@ -65,36 +82,36 @@ public class SonsAmbienteService {
     }
 
     return Arrays.stream(sons.split(","))
-        .map(Integer::valueOf)
-        .toList();
+            .map(Integer::valueOf)
+            .toList();
   }
 
   @Transactional
   public List<Integer> atualizar(Long id, Usuario usuario, List<Integer> indicesRecebidos) {
 
-    Ambiente ambiente = buscarAmbiente(id, usuario);
+    Ambiente ambiente = buscarAmbienteEditavel(id, usuario);
 
     if (indicesRecebidos == null ||
-        indicesRecebidos.stream().anyMatch(
-            indice -> indice == null ||
-                indice < 0 ||
-                indice > INDICE_MAXIMO)) {
+            indicesRecebidos.stream().anyMatch(
+                    indice -> indice == null ||
+                            indice < 0 ||
+                            indice > INDICE_MAXIMO)) {
 
       throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          "Classes de sons inválidas"
+              HttpStatus.BAD_REQUEST,
+              "Classes de sons inválidas"
       );
     }
 
     List<Integer> indices = indicesRecebidos.stream()
-        .distinct()
-        .sorted()
-        .toList();
+            .distinct()
+            .sorted()
+            .toList();
 
     ambiente.setSonsMonitorados(
-        indices.stream()
-            .map(String::valueOf)
-            .collect(Collectors.joining(","))
+            indices.stream()
+                    .map(String::valueOf)
+                    .collect(Collectors.joining(","))
     );
 
     repository.save(ambiente);
