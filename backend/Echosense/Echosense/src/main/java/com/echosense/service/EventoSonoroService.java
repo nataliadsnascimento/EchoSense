@@ -77,9 +77,20 @@ public class EventoSonoroService {
 
         evento.setAmbiente(ambiente);
 
-        Usuario usuario = ambiente.isPadrao()
-                ? obterUsuarioAutenticado()
-                : ambiente.getUsuario();
+        Usuario usuario = obterUsuarioAutenticado();
+
+        if (!ambiente.isPadrao() &&
+                (ambiente.getUsuario() == null ||
+                !java.util.Objects.equals(
+                        ambiente.getUsuario().getId(),
+                        usuario.getId()
+                ))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Acesso ao ambiente nao autorizado"
+            );
+        }
 
         evento.setUsuario(usuario);
 
@@ -106,16 +117,24 @@ public class EventoSonoroService {
     @Transactional(readOnly = true)
     public EventoSonoro buscarPorId(Long id) {
 
-        return eventoSonoroRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Evento sonoro não encontrado com ID: " + id
+        return eventoSonoroRepository
+                .findByIdAndUsuarioId(
+                        id,
+                        obterUsuarioAutenticado().getId()
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Evento sonoro nao encontrado"
                 ));
     }
 
     @Transactional(readOnly = true)
     public List<EventoSonoro> listarHistorico() {
 
-        return eventoSonoroRepository.findAll();
+        return eventoSonoroRepository
+                .findByUsuarioIdOrderByDataHoraDesc(
+                        obterUsuarioAutenticado().getId()
+                );
     }
 
     @Transactional
