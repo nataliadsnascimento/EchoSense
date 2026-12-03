@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { GoogleLogin } from '@react-oauth/google';
 
 import logoIcon from '../../assets/som.png';
-import { realizarLogin } from '../../services/autenticacao';
+import { realizarLogin, realizarLoginComGoogle } from '../../services/autenticacao';
 
 interface Props {
     onLoginSuccess: (email: string) => void;
@@ -10,9 +11,9 @@ interface Props {
 }
 
 export function LoginDesktop({
-    onLoginSuccess,
-    onGoToSignup
-}: Props) {
+                                 onLoginSuccess,
+                                 onGoToSignup
+                             }: Props) {
 
     const [showPassword, setShowPassword] = useState(false);
     const [email, setEmail] = useState('');
@@ -52,6 +53,37 @@ export function LoginDesktop({
                 error instanceof Error
                     ? error.message
                     : 'Não foi possível realizar o login.'
+            );
+
+        } finally {
+
+            setCarregando(false);
+        }
+    }
+
+    async function handleGoogleSuccess(credential?: string) {
+
+        if (carregando) return;
+
+        if (!credential) {
+            setErro('Não foi possível obter a credencial do Google.');
+            return;
+        }
+
+        setCarregando(true);
+        setErro('');
+
+        try {
+
+            const usuario = await realizarLoginComGoogle(credential);
+            onLoginSuccess(usuario.email);
+
+        } catch (error) {
+
+            setErro(
+                error instanceof Error
+                    ? error.message
+                    : 'Não foi possível realizar o login com o Google.'
             );
 
         } finally {
@@ -161,7 +193,7 @@ export function LoginDesktop({
                 <div className="text-center mb-12">
 
                     <h2 className="text-4xl font-bold text-[#4A2E7A] mb-3">
-                        Olá, que bom te ver aqui! 👋
+                        Olá, que bom te ver aqui!
                     </h2>
 
                     <p className="text-gray-500 text-base">
@@ -331,51 +363,21 @@ export function LoginDesktop({
 
                 </div>
 
-                {/* Google: aguardando integração com o backend */}
+                {/* Botão do Google para Desktop */}
 
-                <div className="max-w-md mx-auto w-full">
+                <div className="max-w-md mx-auto w-full flex justify-center">
 
-                    <button
-                        type="button"
-                        disabled
-                        title="Autenticação Google ainda não conectada ao backend"
-                        className="w-full bg-white border border-gray-200 text-gray-700 py-4 rounded-xl font-bold text-base flex items-center justify-center gap-3 shadow-sm opacity-50 cursor-not-allowed"
-                    >
-
-                        <svg
-                            className="w-6 h-6"
-                            viewBox="0 0 24 24"
-                        >
-
-                            <path
-                                fill="#4285F4"
-                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.41 3.68v3.05h3.88c2.27-2.09 3.57-5.17 3.57-8.73z"
-                            />
-
-                            <path
-                                fill="#34A853"
-                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.13 0-5.78-2.11-6.74-4.96H1.27v3.14C3.24 21.3 7.28 24 12 24z"
-                            />
-
-                            <path
-                                fill="#FBBC05"
-                                d="M5.26 14.24a7.2 7.2 0 010-4.48V6.62H1.27a12 12 0 000 10.76z"
-                            />
-
-                            <path
-                                fill="#EA4335"
-                                d="M12 4.75c1.77 0 3.35.61 4.6 1.81l3.44-3.44C16.95 1.18 14.65 0 12 0 7.28 0 3.24 2.7 1.27 6.62l3.99 3.14C6.21 6.91 8.87 4.75 12 4.75z"
-                            />
-
-                        </svg>
-
-                        Google
-
-                    </button>
-
-                    <p className="text-xs text-center text-gray-400 mt-2">
-                        Integração com o Google pendente.
-                    </p>
+                    <GoogleLogin
+                        onSuccess={(credentialResponse) => {
+                            void handleGoogleSuccess(credentialResponse.credential);
+                        }}
+                        onError={() => {
+                            setErro('Não foi possível concluir o login com o Google.');
+                        }}
+                        width="380"
+                        text="signin_with"
+                        shape="pill"
+                    />
 
                 </div>
 

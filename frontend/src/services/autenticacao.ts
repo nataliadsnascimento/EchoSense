@@ -44,6 +44,31 @@ configurarCallbackNaoAutorizado(() => {
     encerrarSessao();
 });
 
+async function finalizarSessaoComToken(token: string): Promise<UsuarioAutenticado> {
+    if (typeof token !== 'string' || !token.trim()) {
+        throw new Error('O servidor não retornou um token válido.');
+    }
+
+    const usuario = await requisicaoApi<UsuarioAutenticado>(
+        '/api/usuarios/me',
+        {
+            method: 'GET'
+        },
+        token
+    );
+
+    if (!usuario || !Number.isInteger(usuario.id)) {
+        throw new Error('Não foi possível recuperar os dados do usuário.');
+    }
+
+    tokenSessao = token;
+    usuarioSessao = usuario;
+    localStorage.setItem(STORAGE_TOKEN_KEY, token);
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuario));
+
+    return usuario;
+}
+
 export async function cadastrarUsuario(
     dados: DadosCadastro
 ): Promise<void> {
@@ -69,30 +94,28 @@ export async function realizarLogin(
         }
     );
 
-    const token = resposta?.token;
+    await finalizarSessaoComToken(resposta?.token);
+    return resposta.token;
+}
 
-    if (typeof token !== 'string' || !token.trim()) {
-        throw new Error('O servidor não retornou um token válido.');
+export async function realizarLoginComGoogle(
+    credential: string
+): Promise<UsuarioAutenticado> {
+    if (!credential || !credential.trim()) {
+        throw new Error('Credencial do Google não recebida.');
     }
 
-    const usuario = await requisicaoApi<UsuarioAutenticado>(
-        '/api/usuarios/me',
+    encerrarSessao();
+
+    const resposta = await requisicaoApi<DadosTokenJWT>(
+        '/auth/google',
         {
-            method: 'GET'
-        },
-        token
+            method: 'POST',
+            body: JSON.stringify({ credential })
+        }
     );
 
-    if (!usuario || !Number.isInteger(usuario.id)) {
-        throw new Error('Não foi possível recuperar os dados do usuário.');
-    }
-
-    tokenSessao = token;
-    usuarioSessao = usuario;
-    localStorage.setItem(STORAGE_TOKEN_KEY, token);
-    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(usuario));
-
-    return token;
+    return finalizarSessaoComToken(resposta?.token);
 }
 
 export function obterToken(): string | null {
