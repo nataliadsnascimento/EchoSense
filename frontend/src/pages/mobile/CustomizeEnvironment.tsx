@@ -18,7 +18,8 @@ export function CustomizeEnvironment({ onFinish, tipo, nome }: Props) {
     const [erro, setErro] = useState('');
     const [tentativa, setTentativa] = useState(0);
 
-    const ambienteTipo: TipoAmbiente = tipo === 'casa' || tipo === 'trabalho' || tipo === 'rua' ? tipo : 'outro';
+    const ambienteTipo: TipoAmbiente =
+        tipo === 'casa' || tipo === 'trabalho' || tipo === 'rua' ? tipo : 'outro';
 
     const opcoes = recomendacoesPorAmbiente[ambienteTipo];
 
@@ -41,40 +42,46 @@ export function CustomizeEnvironment({ onFinish, tipo, nome }: Props) {
 
                 if (cancelado || obterToken() !== token) return;
 
-                const existente = ambientes.find(a =>
-                    a.nomeAmbiente.toLowerCase() === nome.toLowerCase() &&
-                    a.tipoAmbiente.toLowerCase() === ambienteTipo
+                const existenteDoUsuario = ambientes.find(
+                    (a) =>
+                        !a.padrao &&
+                        typeof a.idUsuario === 'number' &&
+                        a.nomeAmbiente.toLowerCase() === nome.toLowerCase() &&
+                        a.tipoAmbiente.toLowerCase() === ambienteTipo
                 );
 
-                const indices = existente
-                    ? await consultarSonsAmbiente(existente.id, token!)
+                const indices = existenteDoUsuario
+                    ? await consultarSonsAmbiente(existenteDoUsuario.id, token!)
                     : null;
 
                 if (cancelado || obterToken() !== token) return;
 
                 setSelecionados(
-                    opcoes.filter(o =>
-                        indices === null
-                            ? o.padrao
-                            : o.indices.some(i => indices.includes(i))
-                    ).map(o => o.key)
+                    opcoes
+                        .filter((o) =>
+                            indices === null
+                                ? o.padrao
+                                : o.indices.some((i) => indices.includes(i))
+                        )
+                        .map((o) => o.key)
                 );
 
                 setPronto(true);
-
             } catch (e) {
-                if (!cancelado) setErro(e instanceof Error ? e.message : 'Falha ao carregar preferências.');
+                if (!cancelado) {
+                    setErro(e instanceof Error ? e.message : 'Falha ao carregar preferências.');
+                }
             }
         }
 
         void carregar();
 
-        return () => { cancelado = true; };
-
-    }, [nome, ambienteTipo, opcoes, tentativa]);
+        return () => {
+            cancelado = true;
+        };
+    }, [nome, ambienteTipo, tentativa]);
 
     async function salvar() {
-
         const token = obterToken();
 
         if (!token || !pronto || salvando) return;
@@ -89,12 +96,11 @@ export function CustomizeEnvironment({ onFinish, tipo, nome }: Props) {
 
             await salvarSonsAmbiente(
                 ambiente.id,
-                opcoes.filter(o => selecionados.includes(o.key)).flatMap(o => o.indices),
+                opcoes.filter((o) => selecionados.includes(o.key)).flatMap((o) => o.indices),
                 token
             );
 
             if (obterToken() === token) onFinish();
-
         } catch (e) {
             setErro(e instanceof Error ? e.message : 'Falha ao salvar.');
         } finally {
@@ -139,8 +145,15 @@ export function CustomizeEnvironment({ onFinish, tipo, nome }: Props) {
                                 <span className="text-xs font-medium text-gray-700">{item.label}</span>
                                 <input
                                     type="checkbox"
-                                    checked={selecionados.includes(item.key)} disabled={!pronto || salvando}
-                                    onChange={() => setSelecionados(prev => prev.includes(item.key) ? prev.filter(k => k !== item.key) : [...prev, item.key])}
+                                    checked={selecionados.includes(item.key)}
+                                    disabled={!pronto || salvando}
+                                    onChange={() =>
+                                        setSelecionados((prev) =>
+                                            prev.includes(item.key)
+                                                ? prev.filter((k) => k !== item.key)
+                                                : [...prev, item.key]
+                                        )
+                                    }
                                     className="w-4 h-4 rounded text-[#5D4A88] focus:ring-[#5D4A88] accent-[#5D4A88]"
                                 />
                             </label>
@@ -149,11 +162,23 @@ export function CustomizeEnvironment({ onFinish, tipo, nome }: Props) {
                 </div>
             </div>
 
-            {erro && <p role="alert" className="text-xs text-red-600">{erro} {!pronto && <button onClick={() => setTentativa(v => v + 1)} className="underline">Tentar novamente</button>}</p>}
+            {erro && (
+                <p role="alert" className="text-xs text-red-600">
+                    {erro}{' '}
+                    {!pronto && (
+                        <button type="button" onClick={() => setTentativa((v) => v + 1)} className="underline">
+                            Tentar novamente
+                        </button>
+                    )}
+                </p>
+            )}
+
             {/* Botão Inferior */}
             <div className="flex flex-col items-center mb-1 z-10">
                 <button
-                    onClick={() => void salvar()} disabled={!pronto || salvando}
+                    type="button"
+                    onClick={() => void salvar()}
+                    disabled={!pronto || salvando}
                     className="w-full bg-[#5D4A88] hover:bg-[#4A2E7A] transition-colors text-white py-3.5 rounded-xl font-bold text-sm shadow-md"
                 >
                     {salvando ? 'Salvando...' : !pronto ? 'Carregando...' : 'Continuar'}
