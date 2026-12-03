@@ -75,7 +75,7 @@ export function Login({ onLoginSuccess, onGoToSignup }: Props) {
                         required
                         autoComplete="email"
                         disabled={salvando}
-                        placeholder="seu@gmail.com"
+                        placeholder="nome@exemplo.com"
                         className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
                     />
                 </div>

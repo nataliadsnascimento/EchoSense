@@ -228,7 +228,7 @@ export function LoginDesktop({
                             onChange={(e) =>
                                 setEmail(e.target.value)
                             }
-                            placeholder="seu@gmail.com"
+                            placeholder="nome@exemplo.com"
                             className="w-full px-5 py-4 rounded-xl border border-gray-200 text-base text-gray-800 focus:outline-none focus:border-[#5D4A88] focus:ring-2 focus:ring-[#5D4A88]/20 bg-gray-50 transition-all"
                         />
 
