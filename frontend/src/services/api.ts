@@ -1,18 +1,23 @@
 const API_URL = (
-    import.meta.env.VITE_API_URL || ''
+    import.meta.env.VITE_API_URL || 'http://localhost:8080'
 ).replace(/\/+$/, '');
+
+let onUnauthorizedCallback: (() => void) | null = null;
+
+export function configurarCallbackNaoAutorizado(cb: (() => void) | null): void {
+    onUnauthorizedCallback = cb;
+}
 
 export async function requisicaoApi<T>(
     endpoint: string,
     opcoes: RequestInit = {},
     token?: string
 ): Promise<T> {
-
     const headers = new Headers(opcoes.headers);
 
     headers.set('Accept', 'application/json');
 
-    if (opcoes.body) {
+    if (opcoes.body && !(opcoes.body instanceof FormData) && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
     }
 
@@ -20,8 +25,10 @@ export async function requisicaoApi<T>(
         headers.set('Authorization', `Bearer ${token}`);
     }
 
+    const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+
     const resposta = await fetch(
-        `${API_URL}${endpoint}`,
+        `${API_URL}${normalizedEndpoint}`,
         {
             ...opcoes,
             headers
@@ -29,9 +36,10 @@ export async function requisicaoApi<T>(
     );
 
     if (resposta.status === 401) {
-        throw new Error(
-            'Credenciais inválidas ou sessão expirada.'
-        );
+        if (token && onUnauthorizedCallback) {
+            onUnauthorizedCallback();
+        }
+        throw new Error('Credenciais inválidas ou sessão expirada.');
     }
 
     if (resposta.status === 403) {
@@ -39,13 +47,10 @@ export async function requisicaoApi<T>(
     }
 
     if (!resposta.ok) {
-
         const mensagem = await resposta.text();
 
         if (mensagem.includes('E-mail já cadastrado')) {
-            throw new Error(
-                'Este e-mail já está cadastrado.'
-            );
+            throw new Error('Este e-mail já está cadastrado.');
         }
 
         throw new Error(
