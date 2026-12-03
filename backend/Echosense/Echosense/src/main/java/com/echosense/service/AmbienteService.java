@@ -9,9 +9,9 @@ import com.echosense.repository.ConfiguracaoUsuarioRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -127,7 +127,7 @@ public class AmbienteService {
             );
         }
 
-        if (dto.tipoAmbiente() == null || dto.tipoAmbiente().toString().isBlank()) {
+        if (dto.tipoAmbiente() == null || dto.tipoAmbiente().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -157,16 +157,15 @@ public class AmbienteService {
         }
 
         String nome = dto.nomeAmbiente().trim();
+        String tipo = dto.tipoAmbiente().trim().toLowerCase();
 
         var ambienteExistente = ambienteRepository
                 .findByUsuarioId(usuario.getId())
                 .stream()
                 .filter(item ->
                         item.getNomeAmbiente().equalsIgnoreCase(nome) &&
-                                Objects.equals(
-                                        item.getTipoAmbiente(),
-                                        dto.tipoAmbiente()
-                                )
+                                item.getTipoAmbiente() != null &&
+                                item.getTipoAmbiente().equalsIgnoreCase(tipo)
                 )
                 .findFirst();
 
@@ -189,7 +188,7 @@ public class AmbienteService {
 
         Ambiente novoAmbiente = new Ambiente();
         novoAmbiente.setNomeAmbiente(nome);
-        novoAmbiente.setTipoAmbiente(dto.tipoAmbiente());
+        novoAmbiente.setTipoAmbiente(tipo);
         novoAmbiente.setUsuario(usuario);
         novoAmbiente.setConfiguracao(configuracao);
 
@@ -203,7 +202,7 @@ public class AmbienteService {
         Ambiente ambiente = buscarEditavel(id);
 
         ambiente.setNomeAmbiente(dto.nomeAmbiente().trim());
-        ambiente.setTipoAmbiente(dto.tipoAmbiente());
+        ambiente.setTipoAmbiente(dto.tipoAmbiente().trim().toLowerCase());
 
         return ambienteRepository.save(ambiente);
     }
