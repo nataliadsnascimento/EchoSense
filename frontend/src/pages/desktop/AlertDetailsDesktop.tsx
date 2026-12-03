@@ -14,7 +14,7 @@ import {
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 
 export interface AlertDetailsData {
-    id?: string;
+    id?: string | number;
     title: string;
     confidence: number | string;
     dateOrTime: string;
@@ -40,7 +40,6 @@ interface AlertDetailsDesktopProps {
     onLogout?: () => void;
 }
 
-const DEFAULT_WAVEFORM = [28, 52, 74, 96, 68, 84, 58, 72, 46, 64, 42, 30];
 
 function formatConfidenceBadge(confidence: number | string): string {
     if (typeof confidence === 'number') {
@@ -75,7 +74,7 @@ function renderSoundIcon(soundTitle: string) {
 export function AlertDetailsDesktop({
                                         userName,
                                         userEmail,
-                                        currentEnvironment = 'Casa',
+                                        currentEnvironment = '',
                                         alert,
                                         onDeleteEvent,
                                         onBack,
@@ -84,33 +83,28 @@ export function AlertDetailsDesktop({
                                     }: AlertDetailsDesktopProps) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-    const activeAlert: AlertDetailsData = alert ?? {
-        id: 'default-1',
-        title: 'Campainha',
-        confidence: 98,
-        dateOrTime: '27/12/2026 • 10:23:45',
-        detectedDate: '27/12/2026',
-        duration: '3.2 segundos',
-        audioLevel: 'Alto',
-        environment: currentEnvironment,
-        timelineNote: 'Pico de intensidade identificado no primeiro segundo.',
-        waveformBars: DEFAULT_WAVEFORM,
-        peakIndex: 3
-    };
+    if (!alert) {
+        return (
+            <div className="min-h-screen bg-[#0F0D18] p-8 text-white">
+                <p>Nenhum evento selecionado.</p>
+                <button
+                    className="mt-4 text-purple-400"
+                    onClick={() => onBack ? onBack() : onNavigate?.('historico-alertas')}
+                >
+                    Voltar ao historico
+                </button>
+            </div>
+        );
+    }
+
+    const activeAlert: AlertDetailsData = alert;
 
     const resolvedEnvironment =
-        activeAlert.environment?.trim() || currentEnvironment.trim() || 'Casa';
+        activeAlert.environment?.trim() || 'Não informado';
 
-    const dateSubtitle =
-        activeAlert.detectedDate ||
-        (activeAlert.dateOrTime.includes('•')
-            ? activeAlert.dateOrTime.split('•')[0].trim()
-            : new Date().toLocaleDateString('pt-BR'));
+    const dateSubtitle = activeAlert.detectedDate || activeAlert.dateOrTime;
 
-    const bars =
-        activeAlert.waveformBars && activeAlert.waveformBars.length > 0
-            ? activeAlert.waveformBars
-            : DEFAULT_WAVEFORM;
+    const bars = activeAlert.waveformBars ?? [];
 
     const peakIdx =
         typeof activeAlert.peakIndex === 'number'
@@ -150,7 +144,7 @@ export function AlertDetailsDesktop({
                                     Ambiente atual
                                 </div>
                                 <div className="font-semibold text-white">
-                                    {resolvedEnvironment}
+                                    {currentEnvironment.trim() || 'Não selecionado'}
                                 </div>
                             </div>
                             <ChevronDown size={14} />
@@ -164,7 +158,7 @@ export function AlertDetailsDesktop({
                             className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#2C2747] bg-[#1C1830] text-[#E5E0F5] transition-colors hover:bg-[#25203E] cursor-pointer"
                         >
                             <Bell size={17} />
-                            <span className="absolute right-[7px] top-[6px] h-1.5 w-1.5 rounded-full bg-[#E95767]" />
+
                         </button>
 
                         {/* ACESSO AO PERFIL */}
@@ -233,7 +227,7 @@ export function AlertDetailsDesktop({
                                             Duração do som
                                         </span>
                                         <span className="font-semibold text-white">
-                                            {activeAlert.duration || '3.2 segundos'}
+                                            {activeAlert.duration || 'Não medida'}
                                         </span>
                                     </div>
 
@@ -242,7 +236,7 @@ export function AlertDetailsDesktop({
                                             Nível do áudio
                                         </span>
                                         <span className="font-semibold text-white">
-                                            {activeAlert.audioLevel || 'Alto'}
+                                            {activeAlert.audioLevel || 'Não medido'}
                                         </span>
                                     </div>
 
@@ -265,7 +259,12 @@ export function AlertDetailsDesktop({
 
                                 <div className="flex min-h-[165px] items-center justify-center rounded-2xl border border-[#25213D] bg-[#1C1830] px-6 py-8">
                                     <div className="flex h-24 items-center justify-center gap-2.5">
-                                        {bars.map((heightPercent, idx) => {
+                                        {bars.length === 0 && (
+    <p className="text-center text-sm text-[#B4AEC9]">
+        Dados da onda sonora indisponiveis.
+    </p>
+)}
+{bars.map((heightPercent, idx) => {
                                             const isPeak = idx === peakIdx;
                                             const safeHeight = Math.max(
                                                 18,
@@ -289,7 +288,7 @@ export function AlertDetailsDesktop({
 
                                 <p className="mt-4 text-xs text-[#B4AEC9]">
                                     {activeAlert.timelineNote ||
-                                        'Pico de intensidade identificado no primeiro segundo.'}
+                                        'Não há dados de intensidade sonora disponíveis para este evento.'}
                                 </p>
                             </section>
                         </div>

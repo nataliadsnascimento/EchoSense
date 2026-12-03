@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface EventoSonoroRepository extends JpaRepository<EventoSonoro, Long>{
     List<EventoSonoro> findByAmbienteIdOrderByDataHoraDesc(Long ambienteId);
     Optional<EventoSonoro> findByIdAndAmbienteId(Long id, Long ambienteId);
+    java.util.List<EventoSonoro> findByUsuarioIdOrderByDataHoraDesc(Long usuarioId);
 }

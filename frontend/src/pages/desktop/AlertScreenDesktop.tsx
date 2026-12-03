@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { SidebarDesktop } from '../../components/SidebarDesktop';
-import { Bell, Menu, Volume2 } from 'lucide-react';
+import { Menu, Volume2 } from 'lucide-react';
 
 interface AlertScreenDesktopProps {
     userName: string;

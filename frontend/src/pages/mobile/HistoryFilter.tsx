@@ -1,50 +1,61 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import type React from 'react';
+import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { getIconeSom } from '../../services/sons';
 import {
     ChevronDown,
-    Baby,
-    AlertTriangle,
-    DoorClosed,
-    Dog,
     ChevronLeft
 } from 'lucide-react';
 import { CustomDateFilters } from '../../components/CustomDateFilters.tsx';
 
-interface SoundPreview {
-    id: string;
-    title: string;
-    confidence: number;
-    time: string;
-    diasAtras: number;
-    icon: React.ReactNode;
-    isAlarm?: boolean;
+export interface FiltrosMobile {
+    periodo: string;
+    diasCustom?: number;
+    categoria: string;
 }
 
+export function filtrarEventosMobile(eventos: EventoSonoroResponse[], filtros: FiltrosMobile) {
+
+    const hoje = new Date();
+
+    const dias = filtros.periodo === 'hoje'
+        ? 1
+        : filtros.periodo === '7dias'
+            ? 7
+            : filtros.periodo === '30dias'
+                ? 30
+                : filtros.periodo === 'custom'
+                    ? Math.max(1, filtros.diasCustom || 1)
+                    : null;
+
+    const inicio = dias === null
+        ? null
+        : new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - dias + 1);
+
+    return eventos.filter(evento => {
+        const data = new Date(evento.dataHora);
+
+        return (
+            (filtros.categoria === 'Todos' || evento.tipoSom.nomeSom === filtros.categoria) &&
+            (!inicio || (data >= inicio && data <= hoje))
+        );
+    });
+}
 interface FiltrosHistoricoProps {
     onBack?: () => void;
-    onApply?: (filtros: { periodo: string; diasCustom?: number; categoria: string }) => void;
+    onApply?: (filtros: FiltrosMobile) => void;
+    eventos?: EventoSonoroResponse[];
+    filtros?: FiltrosMobile;
 }
-
-const sampleSounds: SoundPreview[] = [
-    { id: '1', title: 'Choro de bebê', confidence: 97, time: '10:15:32', diasAtras: 0, icon: <Baby size={20} /> },
-    { id: '2', title: 'Alarme', confidence: 96, time: '09:47:21', diasAtras: 2, icon: <AlertTriangle size={20} />, isAlarm: true },
-    { id: '3', title: 'Porta batendo', confidence: 93, time: '09:20:11', diasAtras: 5, icon: <DoorClosed size={20} /> },
-    { id: '4', title: 'Cachorro latindo', confidence: 93, time: '09:56:03', diasAtras: 12, icon: <Dog size={20} /> }
-];
-
-export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply }) => {
-    const DEFAULT_PERIOD = '7dias';
+export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply, eventos = [], filtros }) => {
+    const DEFAULT_PERIOD = 'todos';
     const DEFAULT_CATEGORY = 'Todos';
     const DEFAULT_CUSTOM_DAYS = 3;
 
-    const [selectedPeriod, setSelectedPeriod] = useState<string>(DEFAULT_PERIOD);
-    const [customDays, setCustomDays] = useState<number>(DEFAULT_CUSTOM_DAYS);
-    const [selectedCategory, setSelectedCategory] = useState<string>(DEFAULT_CATEGORY);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>(filtros?.periodo || DEFAULT_PERIOD);
+    const [customDays, setCustomDays] = useState<number>(filtros?.diasCustom || DEFAULT_CUSTOM_DAYS);
+    const [selectedCategory, setSelectedCategory] = useState<string>(filtros?.categoria || DEFAULT_CATEGORY);
 
-    const [appliedFilters, setAppliedFilters] = useState({
-        periodo: DEFAULT_PERIOD,
-        diasCustom: DEFAULT_CUSTOM_DAYS,
-        categoria: DEFAULT_CATEGORY
-    });
 
     const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
     const [showCustomDateScreen, setShowCustomDateScreen] = useState<boolean>(false);
@@ -69,7 +80,6 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
             categoria: selectedCategory
         };
 
-        setAppliedFilters(novosFiltros);
         onApply?.(novosFiltros);
     };
 
@@ -83,27 +93,19 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
         setSelectedPeriod(DEFAULT_PERIOD);
         setSelectedCategory(DEFAULT_CATEGORY);
         setCustomDays(DEFAULT_CUSTOM_DAYS);
-        setAppliedFilters(padrao);
+        onApply?.(padrao);
     };
 
-    const filteredSounds = sampleSounds.filter(item => {
-        const matchCategory = appliedFilters.categoria === 'Todos' || item.title === appliedFilters.categoria;
+    const filteredSounds = filtrarEventosMobile(eventos, { periodo: selectedPeriod, diasCustom: customDays, categoria: selectedCategory }).map(evento => ({
+        id: evento.id,
+        title: evento.tipoSom.nomeSom,
+        confidence: Math.round(evento.confianca),
+        time: new Date(evento.dataHora).toLocaleString('pt-BR'),
+        icon: getIconeSom(evento.tipoSom.nomeSom),
+        isAlarm: false
+    }));
 
-        let matchPeriod = true;
-        if (appliedFilters.periodo === 'hoje') {
-            matchPeriod = item.diasAtras === 0;
-        } else if (appliedFilters.periodo === '7dias') {
-            matchPeriod = item.diasAtras <= 7;
-        } else if (appliedFilters.periodo === '30dias') {
-            matchPeriod = item.diasAtras <= 30;
-        } else if (appliedFilters.periodo === 'custom') {
-            matchPeriod = item.diasAtras <= appliedFilters.diasCustom;
-        }
-
-        return matchCategory && matchPeriod;
-    });
-
-    const categories = ['Todos', 'Choro de bebê', 'Alarme', 'Porta batendo', 'Cachorro latindo'];
+    const categories = ['Todos', ...new Set(eventos.map(e => e.tipoSom.nomeSom))];
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#F8F7FA', paddingBottom: 16 }}>
