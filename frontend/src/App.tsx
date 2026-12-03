@@ -1,3 +1,4 @@
+import { useAlertasFisicosMobile } from './hooks/useAlertasFisicosMobile';
 import { useConfiguracaoDeteccao } from './hooks/useConfiguracaoDeteccao';
 import { useState, useEffect, useRef } from 'react';
 
@@ -282,6 +283,11 @@ export function App() {
         time: string;
         icon?: string;
     } | null>(null);
+
+    const alertasFisicos = useAlertasFisicosMobile(
+        isMobile && persistenciaHabilitada,
+        alertaAtivo?.id
+    );
 
     const eventosVistos = useRef<{
         chave: string;
@@ -1369,6 +1375,7 @@ export function App() {
 
                             {(telaAtual === 'perfil' || telaAtual === 'configuracoes') && (
                                 <MobileSettings
+                                    alertasFisicos={alertasFisicos}
                                     nome={userName}
                                     email={userEmail}
                                     ambiente={ambienteAtual}

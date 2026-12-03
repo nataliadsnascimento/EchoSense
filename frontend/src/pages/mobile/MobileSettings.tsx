@@ -1,6 +1,8 @@
+import type { useAlertasFisicosMobile } from '../../hooks/useAlertasFisicosMobile';
 import { ChevronLeft } from 'lucide-react';
 
 interface Props {
+    alertasFisicos: ReturnType<typeof useAlertasFisicosMobile>;
     nome: string;
     email: string;
     ambiente: string;
@@ -15,7 +17,7 @@ interface Props {
 
 export function MobileSettings({
     nome, email, ambiente, confianca, salvando,
-    erro, onAlterar, onConfigurar, onVoltar, onSair
+    erro, onAlterar, onConfigurar, onVoltar, onSair, alertasFisicos
 }: Props) {
 
     return (
@@ -74,6 +76,47 @@ export function MobileSettings({
                 {salvando && <p className="text-xs mt-2">Salvando...</p>}
 
                 {erro && <p role="alert" className="text-xs text-red-600 mt-2">{erro}</p>}
+
+            </div>
+
+            <div className="rounded-2xl bg-white p-4 mb-4">
+
+                <h2 className="text-sm font-bold mb-2">
+                    Flash e vibração
+                </h2>
+
+                <p className="text-xs text-gray-500 mb-3">
+                    {alertasFisicos.ativo
+                        ? 'Alertas físicos habilitados nesta sessão.'
+                        : 'Alertas físicos desativados.'}
+                </p>
+
+                <button
+                    disabled={alertasFisicos.ocupado}
+                    onClick={() => void alertasFisicos.testar()}
+                    className="w-full bg-[#5D4A88] text-white rounded-xl p-3 text-xs font-bold"
+                >
+                    {alertasFisicos.ocupado
+                        ? 'Testando...'
+                        : alertasFisicos.ativo
+                            ? 'Testar flash e vibração'
+                            : 'Ativar e testar flash e vibração'}
+                </button>
+
+                {alertasFisicos.ativo && (
+                    <button
+                        onClick={alertasFisicos.desativar}
+                        className="w-full mt-2 text-sm text-red-600"
+                    >
+                        Desativar alertas físicos
+                    </button>
+                )}
+
+                {alertasFisicos.mensagem && (
+                    <p role="status" className="text-xs mt-3 text-gray-600">
+                        {alertasFisicos.mensagem}
+                    </p>
+                )}
 
             </div>
 
