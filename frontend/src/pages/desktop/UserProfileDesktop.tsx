@@ -16,9 +16,10 @@ import {
 
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 
-interface PerfilUsuarioDesktopProps {
+interface UserProfileDesktop {
     userName: string;
     userEmail: string;
+    currentEnvironment?: string;
     onNavigate?: (pagina: string) => void;
     onLogout?: () => void;
 }
@@ -50,12 +51,13 @@ const opcoesPerfil = [
     }
 ];
 
-export function PerfilUsuarioDesktop({
+export function UserProfileDesktop({
     userName,
     userEmail,
     onNavigate,
+    currentEnvironment,
     onLogout
-}: PerfilUsuarioDesktopProps) {
+}: UserProfileDesktop) {
 
     // Controle visual. A integração será realizada depois.
     const [opcaoSelecionada, setOpcaoSelecionada] = useState<string | null>(null);
@@ -65,20 +67,20 @@ export function PerfilUsuarioDesktop({
     );
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-[#F7F6FC] font-sans text-[#242132]">
+        <div className="flex h-screen w-full overflow-hidden bg-[#0F0D18] font-sans text-[#F3F1F8]">
 
             {/* CONTEÚDO PRINCIPAL */}
             <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
 
                 {/* CABEÇALHO */}
-                <header className="flex min-h-[94px] flex-wrap items-center justify-between gap-4 bg-white px-8 py-5 lg:px-10">
+                <header className="flex min-h-[88px] flex-wrap items-center justify-between gap-4 border-b border-[#25213D] bg-[#161324] px-8 py-4 lg:px-10">
 
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
                             Meu perfil
                         </h1>
 
-                        <p className="mt-1 text-xs text-[#9693A1]">
+                        <p className="mt-1 text-xs text-[#B4AEC9]">
                             Gerencie suas informações pessoais e preferências
                         </p>
                     </div>
@@ -86,17 +88,17 @@ export function PerfilUsuarioDesktop({
                     <div className="flex items-center gap-3">
 
                         {/* AMBIENTE ATUAL */}
-                        <div className="flex items-center gap-2 rounded-xl bg-[#F0EDFA] px-3 py-2 text-[#6D54B1]">
+                        <div className="flex items-center gap-2 rounded-xl border border-[#352C57] bg-[#241E3B] px-3 py-2 text-[#C4B2FF]">
 
                             <House size={16} />
 
                             <div className="text-[10px] leading-tight">
-                                <div className="text-[#9A90BA]">
+                                <div className="text-white">
                                     Ambiente atual
                                 </div>
 
-                                <div className="font-semibold text-[#4D4476]">
-                                    Casa
+                                <div className="font-semibold text-[#B4A7DC]">
+                                    {currentEnvironment?.trim() || 'Casa'}
                                 </div>
                             </div>
 
@@ -104,27 +106,31 @@ export function PerfilUsuarioDesktop({
                         </div>
 
                         {/* NOTIFICAÇÕES */}
-                        <div className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#F0EDF7] bg-white text-[#51476C]">
-
+                        <button
+                            type="button"
+                            aria-label="Notificações"
+                            onClick={() => onNavigate?.('alertas')}
+                            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#2C2747] bg-[#1C1830] text-[#E5E0F5] transition-colors hover:bg-[#25203E] cursor-pointer"
+                        >
                             <Bell size={17} />
 
                             <span className="absolute right-[7px] top-[6px] h-1.5 w-1.5 rounded-full bg-[#E95767]" />
-                        </div>
+                        </button>
 
                         {/* USUÁRIO */}
                         <div className="flex items-center gap-2">
 
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#DCCFF7] text-[#6E52B5]">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
                                 <UserRound size={16} />
                             </div>
 
-                            <span className="max-w-24 truncate text-xs text-[#51485F]">
-                                {userName.split(' ')[0]}
+                            <span className="max-w-24 truncate text-xs text-[#F3F1F8]">
+                                {(userName.trim() || 'Usuário').split(' ')[0]}
                             </span>
 
                             <ChevronDown
                                 size={13}
-                                className="text-[#898394]"
+                                className="text-[#B4AEC9]"
                             />
                         </div>
                     </div>
@@ -136,10 +142,10 @@ export function PerfilUsuarioDesktop({
                     <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
 
                         {/* CARTÃO DO PERFIL */}
-                        <section className="min-h-[340px] rounded-2xl border border-[#EFEDF5] bg-white p-7 shadow-sm">
+                        <section className="min-h-[340px] rounded-2xl border border-[#25213D] bg-[#161324] p-7">
 
                             {/* FOTO DO USUÁRIO */}
-                            <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-[#C4B5F0] text-[#6652AA]">
+                            <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
 
                                 <UserRound
                                     size={49}
@@ -148,28 +154,28 @@ export function PerfilUsuarioDesktop({
                             </div>
 
                             {/* NOME */}
-                            <h2 className="text-xl font-bold text-[#242132]">
-                                {userName}
+                            <h2 className="text-xl font-bold text-white">
+                                {userName.trim() || 'Usuário'}
                             </h2>
 
                             {/* E-MAIL */}
-                            <p className="mt-2 break-all text-sm text-[#9693A1]">
-                                {userEmail}
+                            <p className="mt-2 break-all text-sm text-[#B4AEC9]">
+                                {userEmail || 'email@exemplo.com'}
                             </p>
 
                             {/* STATUS DA CONTA */}
-                            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#E8F7ED] px-3 py-1.5 text-xs font-medium text-[#4A9B70]">
+                            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#254938] bg-[#172E23] px-3 py-1.5 text-xs font-medium text-[#6EE7A8]">
 
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#57AD7A]" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#6EE7A8]" />
 
                                 Conta ativa
                             </div>
                         </section>
 
                         {/* CARTÃO CONTA E PREFERÊNCIAS */}
-                        <section className="min-h-[340px] rounded-2xl border border-[#EFEDF5] bg-white px-6 py-5 shadow-sm">
+                        <section className="min-h-[340px] rounded-2xl border border-[#25213D] bg-[#161324] px-6 py-5">
 
-                            <h2 className="mb-4 text-base font-bold text-[#242132]">
+                            <h2 className="mb-4 text-base font-bold text-white">
                                 Conta e preferências
                             </h2>
 
@@ -184,11 +190,11 @@ export function PerfilUsuarioDesktop({
                                             key={opcao.id}
                                             type="button"
                                             onClick={() => setOpcaoSelecionada(opcao.id)}
-                                            className="flex w-full items-center gap-4 border-b border-[#F0EDF5] px-1 py-4 text-left transition-colors last:border-b-0 hover:bg-[#FAF9FD] cursor-pointer"
+                                            className="flex w-full items-center gap-4 border-b border-[#25213D] px-1 py-4 text-left transition-colors last:border-b-0 hover:bg-[#1E1A33] cursor-pointer"
                                         >
 
                                             {/* ÍCONE */}
-                                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F0EAFD] text-[#8B6ED5]">
+                                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
 
                                                 <Icone size={19} />
 
@@ -197,11 +203,11 @@ export function PerfilUsuarioDesktop({
                                             {/* INFORMAÇÕES */}
                                             <div className="min-w-0 flex-1">
 
-                                                <h3 className="text-sm font-semibold text-[#292438]">
+                                                <h3 className="text-sm font-semibold text-white">
                                                     {opcao.titulo}
                                                 </h3>
 
-                                                <p className="mt-1 text-xs text-[#A09AA9]">
+                                                <p className="mt-1 text-xs text-[#B4AEC9]">
                                                     {opcao.descricao}
                                                 </p>
 
@@ -210,7 +216,7 @@ export function PerfilUsuarioDesktop({
                                             {/* SETA */}
                                             <ChevronRight
                                                 size={18}
-                                                className="shrink-0 text-[#ABA5B5]"
+                                                className="shrink-0 text-[#9A94B2]"
                                             />
                                         </button>
                                     );
@@ -224,7 +230,7 @@ export function PerfilUsuarioDesktop({
 
             {/* BARRA LATERAL DO PROJETO */}
             <SidebarDesktop
-                activeTab="configuracoes"
+                activeTab="perfil"
                 userName={userName}
                 userEmail={userEmail}
                 onNavigate={onNavigate}
@@ -235,7 +241,7 @@ export function PerfilUsuarioDesktop({
             {opcaoAberta && (
 
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-[#111029]/60 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
                     role="presentation"
                     onClick={() => setOpcaoSelecionada(null)}
                 >
@@ -245,14 +251,14 @@ export function PerfilUsuarioDesktop({
                         aria-modal="true"
                         aria-labelledby="titulo-modal-perfil"
                         onClick={(evento) => evento.stopPropagation()}
-                        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+                        className="w-full max-w-md rounded-2xl border border-[#2C2747] bg-[#161324] p-6 shadow-2xl"
                     >
 
                         <div className="flex items-center justify-between gap-4">
 
                             <h2
                                 id="titulo-modal-perfil"
-                                className="text-lg font-bold text-[#242132]"
+                                className="text-lg font-bold text-white"
                             >
                                 {opcaoAberta.titulo}
                             </h2>
@@ -261,17 +267,17 @@ export function PerfilUsuarioDesktop({
                                 type="button"
                                 aria-label="Fechar"
                                 onClick={() => setOpcaoSelecionada(null)}
-                                className="rounded-lg p-2 text-[#7F778D] hover:bg-[#F0EAFD] cursor-pointer"
+                                className="rounded-lg p-2 text-[#B4AEC9] transition-colors hover:bg-[#25203E] hover:text-white cursor-pointer"
                             >
                                 <X size={19} />
                             </button>
                         </div>
 
-                        <p className="mt-3 text-sm text-[#8C8499]">
+                        <p className="mt-3 text-sm text-[#B4AEC9]">
                             {opcaoAberta.descricao}
                         </p>
 
-                        <p className="mt-5 rounded-xl bg-[#F7F5FC] p-4 text-sm text-[#6E5C92]">
+                        <p className="mt-5 rounded-xl border border-[#2C2747] bg-[#1C1830] p-4 text-sm text-[#E5E0F5]">
                             Esta opção está preparada visualmente.
                             A integração será realizada posteriormente
                             pela equipe.

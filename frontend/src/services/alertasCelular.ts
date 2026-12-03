@@ -89,12 +89,12 @@ export async function dispararAlertaCelular(): Promise<void> {
 
 
         if (faixaVideo?.readyState === 'live') {
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < 1; i++) {
                 if (cancelarAlerta) break;
 
                 try {
                     await controlarLanterna(true);
-                    await esperar(250);
+                    await esperar(600);
 
                     await controlarLanterna(false);
                     await esperar(250);

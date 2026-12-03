@@ -5,8 +5,8 @@ import com.echosense.model.Usuario;
 import com.echosense.service.UsuarioService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -16,6 +16,25 @@ public class UsuarioController {
 
     public UsuarioController(UsuarioService usuarioService) {
         this.usuarioService = usuarioService;
+    }
+
+    // Recuperar os dados do usuário autenticado
+    @GetMapping("/me")
+    public ResponseEntity<DadosUsuarioResponse> buscarUsuarioAutenticado(
+            @AuthenticationPrincipal Usuario usuario) {
+
+        if (usuario == null) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .build();
+        }
+
+        Usuario usuarioAtualizado =
+                usuarioService.buscarPorId(usuario.getId());
+
+        return ResponseEntity.ok(
+                converterParaDTO(usuarioAtualizado)
+        );
     }
 
     @GetMapping("/{id}")
@@ -30,40 +49,25 @@ public class UsuarioController {
     @PutMapping("/{id}")
     public ResponseEntity<DadosUsuarioResponse> atualizarUsuario(
             @PathVariable Long id,
-            @RequestBody Usuario usuarioAtualizado,
-            Authentication authentication) {
+            @RequestBody Usuario usuarioAtualizado) {
 
-        Usuario usuarioAutenticado = (Usuario) authentication.getPrincipal();
+        Usuario usuario =
+                usuarioService.atualizarUsuario(id, usuarioAtualizado);
 
-        if (!usuarioAutenticado.getId().equals(id)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        Usuario usuario = usuarioService.atualizarUsuario(id, usuarioAtualizado);
         return ResponseEntity.ok(converterParaDTO(usuario));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deletarUsuario(
-            @PathVariable Long id,
-            Authentication authentication) {
-
-        Usuario usuarioAutenticado =
-                (Usuario) authentication.getPrincipal();
-
-        if (!usuarioAutenticado.getId().equals(id)) {
-            return ResponseEntity.status(
-                    HttpStatus.FORBIDDEN
-            ).build();
-        }
+            @PathVariable Long id) {
 
         usuarioService.deletarUsuario(id);
 
         return ResponseEntity.noContent().build();
     }
 
-
     private DadosUsuarioResponse converterParaDTO(Usuario usuario) {
+
         return new DadosUsuarioResponse(
                 usuario.getId(),
                 usuario.getNome(),

@@ -1,34 +1,61 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import type React from 'react';
+import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { getIconeSom } from '../../services/sons';
 import {
     ChevronDown,
     ChevronLeft
 } from 'lucide-react';
 import { CustomDateFilters } from '../../components/CustomDateFilters.tsx';
-import { getSoundIcon } from '../../components/getSoundIcon.tsx';
 
-interface FiltrosHistoricoProps {
-    onBack?: () => void;
-    onApply?: (filtros: { periodo: string; diasCustom?: number; categoria: string; ambiente?: string }) => void;
-    soundsList?: any[];
-    ambienteAtual?: string;
+export interface FiltrosMobile {
+    periodo: string;
+    diasCustom?: number;
+    categoria: string;
 }
 
-export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply, soundsList = [], ambienteAtual = 'Todos'}) => {
-    const DEFAULT_PERIOD = '7dias';
+export function filtrarEventosMobile(eventos: EventoSonoroResponse[], filtros: FiltrosMobile) {
+
+    const hoje = new Date();
+
+    const dias = filtros.periodo === 'hoje'
+        ? 1
+        : filtros.periodo === '7dias'
+            ? 7
+            : filtros.periodo === '30dias'
+                ? 30
+                : filtros.periodo === 'custom'
+                    ? Math.max(1, filtros.diasCustom || 1)
+                    : null;
+
+    const inicio = dias === null
+        ? null
+        : new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - dias + 1);
+
+    return eventos.filter(evento => {
+        const data = new Date(evento.dataHora);
+
+        return (
+            (filtros.categoria === 'Todos' || evento.tipoSom.nomeSom === filtros.categoria) &&
+            (!inicio || (data >= inicio && data <= hoje))
+        );
+    });
+}
+interface FiltrosHistoricoProps {
+    onBack?: () => void;
+    onApply?: (filtros: FiltrosMobile) => void;
+    eventos?: EventoSonoroResponse[];
+    filtros?: FiltrosMobile;
+}
+export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply, eventos = [], filtros }) => {
+    const DEFAULT_PERIOD = 'todos';
     const DEFAULT_CATEGORY = 'Todos';
     const DEFAULT_CUSTOM_DAYS = 3;
 
-    const [selectedPeriod, setSelectedPeriod] = useState<string>(DEFAULT_PERIOD);
-    const [customDays, setCustomDays] = useState<number>(DEFAULT_CUSTOM_DAYS);
-    const [selectedCategory, setSelectedCategory] = useState<string>(DEFAULT_CATEGORY);
-    const [selectedAmbiente, setSelectedAmbiente] = useState<string>(ambienteAtual);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>(filtros?.periodo || DEFAULT_PERIOD);
+    const [customDays, setCustomDays] = useState<number>(filtros?.diasCustom || DEFAULT_CUSTOM_DAYS);
+    const [selectedCategory, setSelectedCategory] = useState<string>(filtros?.categoria || DEFAULT_CATEGORY);
 
-    const [appliedFilters, setAppliedFilters] = useState({
-        periodo: DEFAULT_PERIOD,
-        diasCustom: DEFAULT_CUSTOM_DAYS,
-        categoria: DEFAULT_CATEGORY,
-        ambiente : ambienteAtual
-    });
 
     const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
     const [showCustomDateScreen, setShowCustomDateScreen] = useState<boolean>(false);
@@ -50,11 +77,9 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
         const novosFiltros = {
             periodo: selectedPeriod,
             diasCustom: customDays,
-            categoria: selectedCategory,
-            ambiente : ambienteAtual
+            categoria: selectedCategory
         };
 
-        setAppliedFilters(novosFiltros);
         onApply?.(novosFiltros);
     };
 
@@ -62,34 +87,25 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
         const padrao = {
             periodo: DEFAULT_PERIOD,
             diasCustom: DEFAULT_CUSTOM_DAYS,
-            categoria: DEFAULT_CATEGORY,
-            ambiente : 'Todos'
+            categoria: DEFAULT_CATEGORY
         };
 
         setSelectedPeriod(DEFAULT_PERIOD);
         setSelectedCategory(DEFAULT_CATEGORY);
         setCustomDays(DEFAULT_CUSTOM_DAYS);
-        setSelectedAmbiente('Todos');
+        onApply?.(padrao);
     };
 
-    const filteredSounds = soundsList.filter(item => {
-        const matchCategory = selectedCategory === 'Todos' || (item.title || item.name) === selectedCategory;
+    const filteredSounds = filtrarEventosMobile(eventos, { periodo: selectedPeriod, diasCustom: customDays, categoria: selectedCategory }).map(evento => ({
+        id: evento.id,
+        title: evento.tipoSom.nomeSom,
+        confidence: Math.round(evento.confianca),
+        time: new Date(evento.dataHora).toLocaleString('pt-BR'),
+        icon: getIconeSom(evento.tipoSom.nomeSom),
+        isAlarm: false
+    }));
 
-        let matchPeriod = true;
-        if (selectedPeriod === 'hoje') {
-            matchPeriod = item.diasAtras === 0;
-        } else if (selectedPeriod === '7dias') {
-            matchPeriod = item.diasAtras <= 7;
-        } else if (selectedPeriod === '30dias') {
-            matchPeriod = item.diasAtras <= 30;
-        } else if (selectedPeriod === 'custom') {
-            matchPeriod = item.diasAtras <= customDays;
-        }
-
-        return matchCategory && matchPeriod;
-    });
-
-    const categories = ['Todos', ...Array.from( new Set( soundsList.map((item) => item.title || item.name).filter(Boolean)))];
+    const categories = ['Todos', ...new Set(eventos.map(e => e.tipoSom.nomeSom))];
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#F8F7FA', paddingBottom: 16 }}>
@@ -137,7 +153,7 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                         borderRadius: 20,
                         border: '1px solid #EFEAF8',
                         overflow: 'hidden',
-                        boxShadow: '0 4px 12px rgba(92, 60, 146, 0.04)',
+                        boxShadow: '0 4px 12px rgba(92, 60, 146, 0.04)'
                     }}
                 >
                     <div
@@ -159,7 +175,7 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                     </div>
 
                     {isDropdownOpen && (
-                        <div style={{ background: '#F4EFFC', borderBottom: '1px solid #EFEAF8', maxHeight: 180, overflowY: 'auto'}}>
+                        <div style={{ background: '#F4EFFC', borderBottom: '1px solid #EFEAF8' }}>
                             {categories.map((cat) => (
                                 <div
                                     key={cat}
@@ -173,7 +189,7 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                                         fontWeight: selectedCategory === cat ? 700 : 500,
                                         color: selectedCategory === cat ? 'var(--purple, #5c3c92)' : '#4A4458',
                                         cursor: 'pointer',
-                                        borderBottom: '1px solid #EBE4F7',
+                                        borderBottom: '1px solid #EBE4F7'
                                     }}
                                 >
                                     {cat}
@@ -182,17 +198,16 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                         </div>
                     )}
 
-                    <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-                        {filteredSounds.length > 0 ? (
-                            filteredSounds.map((item, index) => (
-                                <div
-                                    key={item.id}
-                                    style={{
-                                        padding: '12px 16px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 14,
-                                        borderBottom: index < filteredSounds.length - 1 ? '1px solid #EFEAF8' : 'none'
+                    {filteredSounds.length > 0 ? (
+                        filteredSounds.map((item, index) => (
+                            <div
+                                key={item.id}
+                                style={{
+                                    padding: '12px 16px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 14,
+                                    borderBottom: index < filteredSounds.length - 1 ? '1px solid #EFEAF8' : 'none'
                                 }}
                             >
                                 <div
@@ -207,11 +222,11 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                                         flexShrink: 0
                                     }}
                                 >
-                                    {getSoundIcon(item.name || item.title)}
+                                    {item.icon}
                                 </div>
 
                                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                    <strong style={{ fontSize: 14, color: '#2D2342', fontWeight: 600 }}>{item.title || item.name || 'Som detectado'}</strong>
+                                    <strong style={{ fontSize: 14, color: '#2D2342', fontWeight: 600 }}>{item.title}</strong>
                                     <span style={{ fontSize: 11, color: '#8E879E' }}>Confiança: {item.confidence}%</span>
                                 </div>
 
@@ -223,7 +238,6 @@ export const HistoryFilter: React.FC<FiltrosHistoricoProps> = ({ onBack, onApply
                             Nenhum som encontrado para este filtro.
                         </div>
                     )}
-                    </div>
                 </div>
 
                 <div>

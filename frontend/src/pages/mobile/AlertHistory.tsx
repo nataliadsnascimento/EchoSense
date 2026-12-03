@@ -1,58 +1,34 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { getIconeSom } from '../../services/sons';
 import {
     ChevronLeft,
     SlidersHorizontal,
     Bell,
-    Baby,
-    Play,
-    Send,
     Home,
     Clock,
     Search,
     User
 } from 'lucide-react';
-import {getSoundIcon} from "../../components/getSoundIcon.tsx";
-
-interface SoundAlertItem {
-    id: string;
-    title: string;
-    detections: number;
-    time: string;
-    confidence: number;
-    icon: React.ReactNode;
-    environment?: string;
-}
 
 interface HistoricoAlertasProps {
     onBack?: () => void;
     onOpenFilter?: () => void;
     onNavigate?: (tab: string) => void;
-    soundsList?: SoundAlertItem[];
-    ambienteAtual?: string;
-    onSelectAlert?: (alerta?: any) => void;
+    onSelectAlert?: (alerta: EventoSonoroResponse) => void;
+    eventos?: EventoSonoroResponse[];
 }
 
-export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFilter, onNavigate, soundsList = [], ambienteAtual, onSelectAlert }) => {
-    const [feedbacks, setFeedbacks] = useState<{ [key: string]: string }>({});
-
-    const handleFeedbackChange = (id: string, text: string) => {
-        setFeedbacks(prev => ({ ...prev, [id]: text }));
-    };
-
-    const handleSendFeedback = (id: string) => {
-        const texto = feedbacks[id];
-        if (texto && texto.trim() !== '') {
-            alert(`Feedback enviado para o item ${id}: "${texto}"`);
-            setFeedbacks(prev => ({ ...prev, [id]: '' }));
-        }
-    };
-
-    const listToRender = (soundsList || []).filter((item) => {
-        if (!item) return false;
-        if (!item.environment || !ambienteAtual || ambienteAtual === 'Todos') return true;
-        return String(item.environment).toLowerCase() === String(ambienteAtual).toLowerCase();
-    });
-
+export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFilter, onNavigate, onSelectAlert, eventos = [] }) => {
+    const historyGroups = eventos.map(evento => ({
+        id: evento.id,
+        title: evento.tipoSom.nomeSom,
+        detections: 1,
+        time: new Date(evento.dataHora).toLocaleString('pt-BR'),
+        confidence: Math.round(evento.confianca),
+        icon: getIconeSom(evento.tipoSom.nomeSom),
+        evento
+    }));
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#F8F7FA', paddingBottom: 0 }}>
             <div
@@ -117,18 +93,19 @@ export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFi
             </div>
 
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', paddingBottom: 10 }}>
-                {listToRender.length > 0 ? (
-                    listToRender.map((group) => (
-                        <div
-                            key={group.id || Math.random()}
-                            style={{
-                                background: 'white',
-                                borderRadius: 16,
-                                border: '1px solid #EFEAF8',
-                                overflow: 'hidden',
-                                boxShadow: '0 2px 8px rgba(92, 60, 146, 0.04)'
-                            }}
+                {historyGroups.length === 0 && <p className="p-4 text-center text-xs text-gray-500">Nenhum evento registrado para os filtros atuais.</p>}
+                {historyGroups.map((group) => (
+                    <div
+                        key={group.id}
+                        style={{
+                            background: 'white',
+                            borderRadius: 16,
+                            border: '1px solid #EFEAF8',
+                            overflow: 'hidden',
+                            boxShadow: '0 2px 8px rgba(92, 60, 146, 0.04)'
+                        }}
                     >
+
                         <div
                             style={{
                                 background: '#EDE8F7',
@@ -150,11 +127,11 @@ export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFi
                                     color: 'var(--purple, #5c3c92)'
                                 }}
                             >
-                                {getSoundIcon(group.name || group.title)}
+                                {group.icon}
                             </div>
                             <div>
                                 <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#2D2342' }}>{group.title}</h3>
-                                <span style={{ fontSize: 11, color: '#7E7694' }}>{group.detections ? `${group.detections} detecção` : 'Detecção em tempo real'}</span>
+                                <span style={{ fontSize: 11, color: '#7E7694' }}>{group.detections} detecção</span>
                             </div>
                         </div>
 
@@ -174,92 +151,11 @@ export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFi
                             <span style={{ fontSize: 11, color: '#7E7694', fontWeight: 500 }}>{group.time}</span>
                         </div>
 
-                        <div
-                            style={{
-                                padding: '8px 12px',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                borderBottom: '1px solid #F0ECF8'
-                            }}
-                        >
-                            <div>
-                                <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#2D2342' }}>
-                                    Repetir som (disponível por 24h)
-                                </h4>
-                                <span style={{ fontSize: 11, color: '#7E7694' }}>Salvo localmente e expira após 24 horas.</span>
-                            </div>
-                            <button
-                                style={{
-                                    width: 32,
-                                    height: 32,
-                                    borderRadius: '50%',
-                                    background: '#F0EBFB',
-                                    border: 'none',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    cursor: 'pointer',
-                                    flexShrink: 0
-                                }}
-                            >
-                                <Play size={14} style={{ color: 'var(--purple, #5c3c92)', marginLeft: 2 }} fill="var(--purple, #5c3c92)" />
-                            </button>
-                        </div>
-
-                        <div
-                            style={{
-                                padding: '8px 12px',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 4
-                            }}
-                        >
-                            <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#2D2342' }}>Feedback do som</h4>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <input
-                                    type="text"
-                                    value={feedbacks[group.id] || ''}
-                                    onChange={(e) => handleFeedbackChange(group.id, e.target.value)}
-                                    placeholder="Escreva seu feedback sobre este som..."
-                                    style={{
-                                        flex: 1,
-                                        border: '1px solid #EFEAF8',
-                                        borderRadius: 8,
-                                        padding: '6px 10px',
-                                        fontSize: 12,
-                                        color: '#2D2342',
-                                        outline: 'none',
-                                        background: '#F8F7FA',
-                                        height: 32
-                                    }}
-                                />
-                                <button
-                                    style={{
-                                        width: 32,
-                                        height: 32,
-                                        borderRadius: '50%',
-                                        background: 'var(--purple, #5c3c92)',
-                                        border: 'none',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        cursor: 'pointer',
-                                        flexShrink: 0
-                                    }}
-                                    onClick={() => handleSendFeedback(group.id)}
-                                >
-                                    <Send size={14} style={{ color: 'white' }} />
-                                </button>
-                            </div>
-                        </div>
+                        <button type="button" onClick={() => onSelectAlert?.(group.evento)} className="w-full text-left p-3 text-xs font-bold text-[#5D4A88]">
+                            Ver detalhes · {group.evento.ambiente.nomeAmbiente}
+                        </button>
                     </div>
-                ))
-            ) : (
-                    <div style={{ padding: '40px 16px', textAlign: 'center', color: '#7E7694', fontSize: 13 }}>
-                        Nenhum som detectado no ambiente <strong>{ambienteAtual || 'atual'}</strong> ainda.
-                    </div>
-                )}
+                ))}
             </div>
 
             <nav style={{
@@ -267,11 +163,11 @@ export const AlertHistory: React.FC<HistoricoAlertasProps> = ({ onBack, onOpenFi
                 gridTemplateColumns: 'repeat(5, 1fr)',
                 alignItems: 'center',
                 justifyItems: 'center',
-                height: 72,
+                height: 68,
                 borderTop: '1px solid #EFEAF8',
-
+                margin: '4px -22px 0px',
                 background: 'white',
-                paddingTop: 8,
+                paddingTop: 6,
                 paddingBottom: 12
             }}>
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: 0, width: '100%', background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => onNavigate?.('inicio')}>

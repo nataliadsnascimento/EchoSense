@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Home, Clock, Search, Bell, User, ChevronLeft, Baby, AlertTriangle, DoorClosed, Dog, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { Home, Clock, Search, Bell, User, ChevronLeft } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 export interface AlertDetailItem {
@@ -8,6 +8,7 @@ export interface AlertDetailItem {
     confidence: string;
     dateOrTime: string;
     icon?: string;
+    environment?: string;
 }
 
 interface AlertDetailsProps {
@@ -20,37 +21,16 @@ interface AlertDetailsProps {
     audioLevel?: string;
 }
 
-function getSoundIcon(soundName?: string, size: number = 20) {
-    const name = String(soundName || '').toLowerCase();
-
-    if (name.includes('campainha')) return <Bell size={size} />;
-    if (name.includes('bebê') || name.includes('bebe') || name.includes('choro')) return <Baby size={size} />;
-    if (name.includes('incêndio') || name.includes('fogo') || name.includes('alarme')) return <AlertTriangle size={size} />;
-    if (name.includes('cão') || name.includes('cachorro') || name.includes('latido')) return <Dog size={size} />;
-    if (name.includes('porta') || name.includes('batida')) return <DoorClosed size={size} />;
-
-    return <Volume2 size={size} />;
-}
-
 export function AlertDetails({
                                  onBack,
                                  onNavigate,
                                  onDeleteEvent,
-                                 mainAlert = {
-                                     title: 'Campainha',
-                                     confidence: '98%',
-                                     dateOrTime: '27/12/2026 10:23:45',
-                                 },
-                                 relatedAlerts = [
-                                     { id: 1, title: 'Choro de bebê', confidence: '97%', dateOrTime: '10:15:32'},
-                                     { id: 2, title: 'Alarme', confidence: '96%', dateOrTime: '09:47:21'},
-                                     { id: 3, title: 'Porta batendo', confidence: '93%', dateOrTime: '09:20:11'},
-                                     { id: 4, title: 'Cachorro latindo', confidence: '93%', dateOrTime: '09:56:03'},
-                                 ],
-                                 duration = '3.2 segundos',
-                                 audioLevel = 'Alto',
+                                 mainAlert,
+                                 relatedAlerts = [],
+                                 duration = 'Não medida',
+                                 audioLevel = 'Não medido',
                              }: AlertDetailsProps) {
-
+    // 🟢 Estado para controlar a exibição da mensagem de aviso/confirmação
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
     const handleConfirmDelete = () => {
@@ -59,6 +39,8 @@ export function AlertDetails({
             onDeleteEvent();
         }
     };
+
+    if (!mainAlert) return <div className="p-6"><p>Nenhum evento selecionado.</p><button onClick={onBack}>Voltar</button></div>;
 
     return (
         <div className="flex-1 bg-[#F8F7FA] flex flex-col justify-between font-sans relative overflow-hidden">
@@ -78,24 +60,23 @@ export function AlertDetails({
                 </div>
 
                 <div className="bg-white rounded-[24px] p-6 shadow-sm border border-purple-50 flex flex-col items-center justify-center mb-4">
-                    <div className="w-16 h-16 rounded-full bg-[#F1ECF9] flex items-center justify-center mb-3 text-[#5C3C92]">
-                        {getSoundIcon(mainAlert.title, 28)}
+                    <div className="w-16 h-16 rounded-full bg-[#F1ECF9] flex items-center justify-center mb-3">
+                        <span className="text-3xl">{mainAlert.icon || '🔊'}</span>
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 mb-0.5">{mainAlert.title}</h2>
                     <span className="text-xs text-gray-400 font-medium mb-1">
             Confiança: {mainAlert.confidence}
           </span>
-                    <span className="text-xs text-gray-400 font-mono">
-            {mainAlert.dateOrTime}
-          </span>
+                    <span className="text-xs text-gray-400 font-mono">{mainAlert.dateOrTime}</span>
+                    <span className="text-xs text-gray-500 mt-1">{mainAlert.environment || 'Ambiente não informado'}</span>
                 </div>
 
-                <div className="bg-white rounded-[24px] shadow-sm border border-purple-50 overflow-hidden mb-4 divide-y divide-gray-100">
+                {relatedAlerts.length > 0 && <div className="bg-white rounded-[24px] shadow-sm border border-purple-50 overflow-hidden mb-4 divide-y divide-gray-100">
                     {relatedAlerts.map((item) => (
                         <div key={item.id || item.title} className="p-3.5 flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-2xl bg-[#F4EFFB] flex items-center justify-center text-[#5C3C92]">
-                                    {getSoundIcon(item.title, 20)}
+                                <div className="w-10 h-10 rounded-2xl bg-[#F4EFFB] flex items-center justify-center text-lg">
+                                    {item.icon || '🔔'}
                                 </div>
                                 <div>
                                     <h3 className="text-xs font-bold text-gray-800">{item.title}</h3>
@@ -109,7 +90,7 @@ export function AlertDetails({
               </span>
                         </div>
                     ))}
-                </div>
+                </div>}
 
                 <div className="bg-white rounded-[20px] shadow-sm border border-purple-50 overflow-hidden mb-5 divide-y divide-gray-100">
                     <div className="p-3.5 flex items-center justify-between">
@@ -123,7 +104,7 @@ export function AlertDetails({
                 </div>
 
                 <button
-                    onClick={() => setIsDeleteModalOpen(true)}
+                    disabled={!mainAlert.id || !onDeleteEvent} onClick={() => setIsDeleteModalOpen(true)}
                     className="w-full bg-[#D91E18] hover:bg-red-700 active:bg-red-800 text-white font-bold py-3.5 rounded-[18px] text-sm shadow-md transition-colors cursor-pointer"
                 >
                     Excluir evento

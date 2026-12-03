@@ -1,33 +1,23 @@
-import React from 'react';
-import { ChevronLeft, Bell, Baby, AlertTriangle, DoorClosed, Dog, Home, Clock, Search, User } from 'lucide-react';
-import {getSoundIcon} from "../../components/getSoundIcon.tsx";
-
-interface SoundItem {
-    id: string;
-    title: string;
-    confidence: number;
-    time: string;
-    icon: React.ReactNode;
-    isAlarm?: boolean;
-}
+import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
+import { traduzirSom, getIconeSom } from '../../services/sons';
+import { ChevronLeft, Bell, Home, Clock, Search, User } from 'lucide-react';
 
 interface DetectarSonsProps {
     onBack?: () => void;
     onNavigate?: (tab: string) => void;
-    soundsList?:any[];
+    monitoramento: MonitoramentoAudio;
+    pronto: boolean;
 }
 
-const detectedSounds: SoundItem[] = [
-    { id: '1', title: 'Campainha', confidence: 98, time: '10:22:45', icon: <Bell size={24} /> },
-    { id: '2', title: 'Choro de bebê', confidence: 97, time: '10:15:32', icon: <Baby size={24} /> },
-    { id: '3', title: 'Alarme', confidence: 96, time: '09:47:21', icon: <AlertTriangle size={24} />, isAlarm: true },
-    { id: '4', title: 'Porta batendo', confidence: 93, time: '09:20:11', icon: <DoorClosed size={24} /> },
-    { id: '5', title: 'Cachorro latindo', confidence: 93, time: '09:56:03', icon: <Dog size={24} /> }
-];
-
-export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate, soundsList = []}) => {
-    const listToRender = (soundsList || []).filter(item => item !== null && item !== undefined);
-
+export const SoundDetector = ({ onBack, onNavigate, monitoramento, pronto }: DetectarSonsProps) => {
+    const detectedSounds = monitoramento.resultados.map(item => ({
+        id: item.indice,
+        title: traduzirSom(item.classe),
+        confidence: Math.round(item.pontuacao * 100),
+        time: '',
+        icon: getIconeSom(item.classe),
+        isAlarm: false
+    }));
     return (
         <div className="onboarding-screen" style={{ display: 'flex', flexDirection: 'column', height: '100%', paddingBottom: 0 }}>
             <div
@@ -43,16 +33,16 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
             <div className="onboarding-header" style={{ marginBottom: 16, marginTop: 4, alignItems: 'center', display: 'flex' }}>
                 <button
                     className="icon-button"
-                    style={{ width: 44, height: 44, flexShrink: 0, transform: 'translate(16px, 8px)' }}
+                    style={{ width: 44, height: 44, flexShrink: 0, transform: 'translate(16px, 40px)' }}
                     onClick={onBack}
                 >
                     <ChevronLeft size={26} />
                 </button>
-                <div style={{ textAlign: 'center', flex: 1, marginRight: 44, transform: 'translateY(20px)' }}>
+                <div style={{ textAlign: 'center', flex: 1, marginRight: 44, transform: 'translateY(48px)' }}>
                     <h1 style={{ color: 'var(--purple)', fontSize: 22, fontWeight: 700, margin: 0, lineHeight: 1.2 }}>
                         Sons detectados
                     </h1>
-                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>Em tempo real</span>
+                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>{monitoramento.ativo ? 'Em tempo real' : 'Monitoramento pausado'}</span>
                 </div>
             </div>
 
@@ -69,15 +59,19 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                         boxShadow: '0 4px 14px rgba(76, 52, 138, 0.08)'
                     }}
                 >
-                    {listToRender.length > 0 ? (
-                        listToRender.map((item, index) => (
+                    <button disabled={!pronto && !monitoramento.ativo} className="m-3 p-3 bg-[#5D4A88] rounded-xl text-white font-bold text-xs" onClick={() => monitoramento.ativo ? void monitoramento.parar() : monitoramento.iniciar()}>
+                        {monitoramento.ativo ? 'Pausar monitoramento' : 'Iniciar monitoramento'}
+                    </button>
+                    {monitoramento.erro && <p role="alert" className="p-3 text-xs text-red-600">{monitoramento.erro}</p>}
+                    {!detectedSounds.length && <p className="p-4 text-xs text-gray-500">Nenhum som identificado no momento.</p>}
+                    {detectedSounds.map((item, index) => (
                         <div
-                            key={item.id || index}
+                            key={item.id}
                             className="event-card"
                             style={{
                                 borderRadius: 0,
                                 border: 'none',
-                                borderBottom: index < listToRender.length - 1 ? '1px solid var(--border)' : 'none',
+                                borderBottom: index < detectedSounds.length - 1 ? '1px solid var(--border)' : 'none',
                                 padding: '14px 16px',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -87,9 +81,9 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                             <div
                                 className="event-icon"
                                 style={{
-                                    width: 40,
-                                    height: 40,
-                                    borderRadius: 12,
+                                    width: 44,
+                                    height: 44,
+                                    borderRadius: 14,
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -98,12 +92,11 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                                     padding: 0
                                 }}
                             >
-                                {getSoundIcon(item.name || item.title)}
+                                {item.icon}
                             </div>
 
                             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                <strong style={{ fontSize: 15, color: 'var(--text)' }}>
-                                    {item.title || item.name || 'Som detectado'}</strong>
+                                <strong style={{ fontSize: 15, color: 'var(--text)' }}>{item.title}</strong>
                                 <small style={{ color: 'var(--muted)', fontSize: 12 }}>Confiança: {item.confidence}%</small>
                             </div>
 
@@ -117,13 +110,7 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                                 {item.time}
                             </span>
                         </div>
-                        ))
-                    ) : (
-
-                        <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
-                            Aguardando detecção de sons em tempo real...
-                        </div>
-                    )}
+                    ))}
                 </div>
             </div>
 
@@ -132,20 +119,21 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                 gridTemplateColumns: 'repeat(5, 1fr)',
                 alignItems: 'center',
                 justifyItems: 'center',
-                height: 72,
-                borderTop: '1px solid #EFEAF8',
+                height: 76,
+                borderTop: '1px solid var(--border)',
+                margin: '8px -22px 0px',
                 background: 'white',
                 paddingTop: 8,
-                paddingBottom: 12
+                paddingBottom: 16
             }}>
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('inicio')}>
-                    <Home size={20} style={{ color: '#948EA5' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#948EA5' }}>Início</span>
+                    <Home size={22} style={{ color: 'var(--muted)' }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Início</span>
                 </button>
 
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('historico')}>
-                    <Clock size={20} style={{ color: '#948EA5' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#948EA5' }}>Histórico</span>
+                    <Clock size={22} style={{ color: 'var(--muted)' }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Histórico</span>
                 </button>
 
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }}>
@@ -156,13 +144,13 @@ export const SoundDetector: React.FC<DetectarSonsProps> = ({ onBack, onNavigate,
                 </button>
 
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('alertas')}>
-                    <Bell size={20} style={{ color: '#948EA5' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#948EA5' }}>Alertas</span>
+                    <Bell size={22} style={{ color: 'var(--muted)' }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Alertas</span>
                 </button>
 
                 <button className="skip-button" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }} onClick={() => onNavigate?.('perfil')}>
-                    <User size={20} style={{ color: '#948EA5' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#948EA5' }}>Perfil</span>
+                    <User size={22} style={{ color: 'var(--muted)' }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Perfil</span>
                 </button>
             </nav>
         </div>
