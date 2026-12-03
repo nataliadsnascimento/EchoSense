@@ -1,4 +1,3 @@
-
 let camera: MediaStream | null = null;
 let faixaVideo: MediaStreamTrack | null = null;
 
