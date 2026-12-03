@@ -118,6 +118,26 @@ export async function realizarLoginComGoogle(
     return finalizarSessaoComToken(resposta?.token);
 }
 
+export async function redefinirSenha(
+    email: string,
+    novaSenha: string
+): Promise<void> {
+    try {
+        await requisicaoApi<void>(
+            '/auth/redefinir-senha',
+            {
+                method: 'POST',
+                body: JSON.stringify({ email: email.trim(), novaSenha })
+            }
+        );
+    } catch (error) {
+        if (error instanceof Error && error.message.includes('404')) {
+            throw new Error('Nenhuma conta encontrada com este e-mail.');
+        }
+        throw error;
+    }
+}
+
 export function obterToken(): string | null {
     return tokenSessao;
 }

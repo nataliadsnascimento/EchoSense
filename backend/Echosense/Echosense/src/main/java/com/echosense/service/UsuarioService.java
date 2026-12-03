@@ -23,10 +23,10 @@ public class UsuarioService {
   private final PasswordEncoder passwordEncoder;
 
   public UsuarioService(
-      UsuarioRepository usuarioRepository,
-      AmbienteRepository ambienteRepository,
-      ConfiguracaoUsuarioRepository configuracaoRepository,
-      PasswordEncoder passwordEncoder) {
+          UsuarioRepository usuarioRepository,
+          AmbienteRepository ambienteRepository,
+          ConfiguracaoUsuarioRepository configuracaoRepository,
+          PasswordEncoder passwordEncoder) {
 
     this.usuarioRepository = usuarioRepository;
     this.ambienteRepository = ambienteRepository;
@@ -47,9 +47,9 @@ public class UsuarioService {
 
   public Usuario buscarPorId(Long id) {
     return usuarioRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException(
-            "Usuário não encontrado com ID: " + id
-        ));
+            .orElseThrow(() -> new ResourceNotFoundException(
+                    "Usuário não encontrado com ID: " + id
+            ));
   }
 
   public Usuario atualizarUsuario(Long id, Usuario usuarioAtualizado) {
@@ -59,8 +59,8 @@ public class UsuarioService {
     usuario.setSobrenome(usuarioAtualizado.getSobrenome());
 
     if (usuarioAtualizado.getEmail() != null &&
-        !usuarioAtualizado.getEmail().isBlank() &&
-        !usuarioAtualizado.getEmail().equals(usuario.getEmail())) {
+            !usuarioAtualizado.getEmail().isBlank() &&
+            !usuarioAtualizado.getEmail().equals(usuario.getEmail())) {
 
       if (usuarioRepository.existsByEmail(usuarioAtualizado.getEmail())) {
         throw new ConflictException("E-mail já cadastrado");
@@ -76,21 +76,33 @@ public class UsuarioService {
   }
 
   @Transactional
+  public void redefinirSenha(String email, String novaSenha) {
+    Usuario usuario = (Usuario) usuarioRepository.findByEmail(email.trim());
+
+    if (usuario == null) {
+      throw new ResourceNotFoundException("Nenhuma conta encontrada com este e-mail.");
+    }
+
+    usuario.setSenha(passwordEncoder.encode(novaSenha));
+    usuarioRepository.save(usuario);
+  }
+
+  @Transactional
   public void deletarUsuario(Long id) {
     Usuario usuario = buscarPorId(id);
 
     List<Ambiente> ambientes =
-        ambienteRepository.findByUsuarioId(id);
+            ambienteRepository.findByUsuarioId(id);
 
     ambienteRepository.deleteAll(ambientes);
     ambienteRepository.flush();
 
     configuracaoRepository.findByUsuarioId(id)
-        .ifPresent(configuracao -> {
-          usuario.setConfiguracao(null);
-          configuracaoRepository.delete(configuracao);
-          configuracaoRepository.flush();
-        });
+            .ifPresent(configuracao -> {
+              usuario.setConfiguracao(null);
+              configuracaoRepository.delete(configuracao);
+              configuracaoRepository.flush();
+            });
 
     usuarioRepository.delete(usuario);
     usuarioRepository.flush();

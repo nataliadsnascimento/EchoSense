@@ -1,9 +1,6 @@
 package com.echosense.controller;
 
-import com.echosense.dto.DadosAutenticacao;
-import com.echosense.dto.DadosAutenticacaoGoogleDto;
-import com.echosense.dto.DadosCadastroUsuario;
-import com.echosense.dto.DadosTokenJWT;
+import com.echosense.dto.*;
 import com.echosense.model.Usuario;
 import com.echosense.service.GoogleAuthService;
 import com.echosense.service.TokenService;
@@ -57,5 +54,11 @@ public class AutenticacaoController {
     Usuario usuario = googleAuthService.autenticarOuRegistrar(dados.credential());
     var tokenJWT = tokenService.gerarToken(usuario);
     return ResponseEntity.ok(new DadosTokenJWT(tokenJWT));
+  }
+
+  @PostMapping("/redefinir-senha")
+  public ResponseEntity<Void> redefinirSenha(@RequestBody @Valid DadosRedefinicaoSenha dados) {
+    usuarioService.redefinirSenha(dados.email(), dados.novaSenha());
+    return ResponseEntity.ok().build();
   }
 }

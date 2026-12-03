@@ -3,7 +3,11 @@ import type { FormEvent } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 
 import logoIcon from '../../assets/som.png';
-import { realizarLogin, realizarLoginComGoogle } from '../../services/autenticacao';
+import {
+    realizarLogin,
+    realizarLoginComGoogle,
+    redefinirSenha
+} from '../../services/autenticacao';
 
 interface Props {
     onLoginSuccess: (email: string) => void;
@@ -20,6 +24,15 @@ export function LoginDesktop({
     const [senha, setSenha] = useState('');
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState('');
+
+    // Estados do modal de redefinição de senha
+    const [modalRecuperacaoAberto, setModalRecuperacaoAberto] = useState(false);
+    const [emailRecuperacao, setEmailRecuperacao] = useState('');
+    const [novaSenha, setNovaSenha] = useState('');
+    const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
+    const [redefinindo, setRedefinindo] = useState(false);
+    const [erroRecuperacao, setErroRecuperacao] = useState('');
+    const [sucessoRecuperacao, setSucessoRecuperacao] = useState('');
 
     async function handleLogin(e: FormEvent<HTMLFormElement>) {
 
@@ -89,6 +102,55 @@ export function LoginDesktop({
         } finally {
 
             setCarregando(false);
+        }
+    }
+
+    function abrirModalRecuperacao() {
+        setEmailRecuperacao(email.trim());
+        setNovaSenha('');
+        setConfirmarNovaSenha('');
+        setErroRecuperacao('');
+        setSucessoRecuperacao('');
+        setModalRecuperacaoAberto(true);
+    }
+
+    async function handleRedefinirSenha(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (redefinindo) return;
+
+        setErroRecuperacao('');
+        setSucessoRecuperacao('');
+
+        if (!emailRecuperacao.trim()) {
+            setErroRecuperacao('Informe o e-mail da sua conta.');
+            return;
+        }
+
+        if (novaSenha.length < 6) {
+            setErroRecuperacao('A nova senha deve ter no mínimo 6 caracteres.');
+            return;
+        }
+
+        if (novaSenha !== confirmarNovaSenha) {
+            setErroRecuperacao('As senhas não coincidem.');
+            return;
+        }
+
+        setRedefinindo(true);
+
+        try {
+            await redefinirSenha(emailRecuperacao.trim(), novaSenha);
+            setSucessoRecuperacao('Senha redefinida com sucesso! Você já pode entrar.');
+            setEmail(emailRecuperacao.trim());
+            setSenha('');
+        } catch (error) {
+            setErroRecuperacao(
+                error instanceof Error
+                    ? error.message
+                    : 'Não foi possível redefinir a senha.'
+            );
+        } finally {
+            setRedefinindo(false);
         }
     }
 
@@ -313,9 +375,8 @@ export function LoginDesktop({
 
                             <button
                                 type="button"
-                                disabled
-                                title="Recuperação de senha ainda não integrada"
-                                className="text-sm font-bold text-[#4A2E7A] opacity-50 cursor-not-allowed"
+                                onClick={abrirModalRecuperacao}
+                                className="text-sm font-bold text-[#4A2E7A] hover:underline cursor-pointer"
                             >
                                 Esqueceu a senha?
                             </button>
@@ -340,7 +401,7 @@ export function LoginDesktop({
                     <button
                         type="submit"
                         disabled={carregando}
-                        className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full bg-[#4A2E7A] hover:bg-[#382360] transition-colors text-white py-4 rounded-xl font-bold text-base shadow-lg mt-4 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
 
                         {carregando
@@ -390,7 +451,7 @@ export function LoginDesktop({
                     <button
                         type="button"
                         onClick={onGoToSignup}
-                        className="text-[#4A2E7A] font-bold hover:underline"
+                        className="text-[#4A2E7A] font-bold hover:underline cursor-pointer"
                     >
                         Cadastre-se
                     </button>
@@ -398,6 +459,99 @@ export function LoginDesktop({
                 </div>
 
             </div>
+
+            {/* Modal Redefinir Senha */}
+            {modalRecuperacaoAberto && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+                        <div className="flex items-center justify-between mb-2">
+                            <h3 className="text-xl font-bold text-[#4A2E7A]">Redefinir senha</h3>
+                            <button
+                                type="button"
+                                onClick={() => setModalRecuperacaoAberto(false)}
+                                className="text-gray-400 hover:text-gray-600 text-lg font-bold px-2 cursor-pointer"
+                                aria-label="Fechar"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <p className="text-sm text-gray-500 mb-5">
+                            Informe o e-mail da sua conta e escolha uma nova senha.
+                        </p>
+
+                        <form onSubmit={handleRedefinirSenha} className="flex flex-col gap-4">
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">E-mail</label>
+                                <input
+                                    type="email"
+                                    required
+                                    value={emailRecuperacao}
+                                    onChange={(e) => setEmailRecuperacao(e.target.value)}
+                                    placeholder="nome@exemplo.com"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">Nova senha</label>
+                                <input
+                                    type="password"
+                                    required
+                                    minLength={6}
+                                    value={novaSenha}
+                                    onChange={(e) => setNovaSenha(e.target.value)}
+                                    placeholder="Mínimo de 6 caracteres"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-[#4A2E7A] mb-1.5">Confirmar nova senha</label>
+                                <input
+                                    type="password"
+                                    required
+                                    minLength={6}
+                                    value={confirmarNovaSenha}
+                                    onChange={(e) => setConfirmarNovaSenha(e.target.value)}
+                                    placeholder="Repita a nova senha"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 focus:outline-none focus:border-[#5D4A88] bg-gray-50"
+                                />
+                            </div>
+
+                            {erroRecuperacao && (
+                                <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl">
+                                    {erroRecuperacao}
+                                </p>
+                            )}
+
+                            {sucessoRecuperacao && (
+                                <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+                                    {sucessoRecuperacao}
+                                </p>
+                            )}
+
+                            <div className="flex gap-3 mt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setModalRecuperacaoAberto(false)}
+                                    className="flex-1 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                                >
+                                    {sucessoRecuperacao ? 'Voltar ao login' : 'Cancelar'}
+                                </button>
+                                {!sucessoRecuperacao && (
+                                    <button
+                                        type="submit"
+                                        disabled={redefinindo}
+                                        className="flex-1 py-3 rounded-xl bg-[#4A2E7A] hover:bg-[#382360] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {redefinindo ? 'Salvando...' : 'Salvar senha'}
+                                    </button>
+                                )}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
