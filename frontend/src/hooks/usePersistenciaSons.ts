@@ -117,8 +117,13 @@ export function usePersistenciaSons(
         useState(false);
 
     const ultimosRegistros = useRef(
-        new Map<string, number>()
+        new Map<string, {
+            instante: number;
+            confianca: number;
+        }>()
     );
+
+    const idsAlertaveis = useRef(new Set<number>());
 
     const registrando = useRef(
         new Set<string>()
@@ -150,6 +155,7 @@ export function usePersistenciaSons(
         setErro(null);
 
         ultimosRegistros.current.clear();
+        idsAlertaveis.current.clear();
         registrando.current.clear();
     }, [token]);
 
@@ -243,85 +249,131 @@ export function usePersistenciaSons(
             !monitoramento.ativo
         ) return;
 
-        const melhorResultado = [...monitoramento.resultados]
-            .filter(resultado =>
+        if (confiancaMinima === null) return;
+
+        const resultados = [...monitoramento.resultados]
+            .sort((a, b) => b.pontuacao - a.pontuacao);
+
+        for (const resultado of resultados) {
+
+            const classe = resultado.classe.trim().toLowerCase();
+
+            if (classe === 'silence' || classe === 'noise') continue;
+
+            const selecionado =
                 contexto.indicesSons === null ||
-                contexto.indicesSons.includes(resultado.indice)
-            )
-            .sort((a, b) => b.pontuacao - a.pontuacao)[0];
+                contexto.indicesSons.includes(resultado.indice);
 
-        if (!melhorResultado) return;
+            // Sons nao selecionados tambem entram no historico.
+            // Preserva a opcao de 50% para sons selecionados.
 
-        if (
-            !Number.isFinite(melhorResultado.pontuacao) ||
-            confiancaMinima === null ||
-            melhorResultado.pontuacao < confiancaMinima / 100 ||
-            melhorResultado.pontuacao > 1
-        ) return;
+            const limiteHistorico = selecionado
+                ? Math.min(60, confiancaMinima)
+                : 60;
 
-        const classe = melhorResultado.classe.trim().toLowerCase();
+            if (
+                !Number.isFinite(resultado.pontuacao) ||
+                resultado.pontuacao < limiteHistorico / 100 ||
+                resultado.pontuacao > 1
+            ) continue;
 
-        // Ignorar silêncio e ruídos genéricos
-        if (classe === 'silence' || classe === 'noise') return;
+            const confiancaAtual = resultado.pontuacao * 100;
 
-        const chave = `${contexto.ambiente.id}:${classe}`;
-        const agora = Date.now();
-        const ultimoRegistro = ultimosRegistros.current.get(chave) || 0;
+            const elegivelParaAlerta =
+                selecionado &&
+                confiancaAtual >= confiancaMinima;
 
-        // Reduzir registros repetidos
-        if (agora - ultimoRegistro < INTERVALO_REGISTRO) return;
+            const chave = `${contexto.ambiente.id}:${classe}`;
+            const agora = Date.now();
 
-        if (registrando.current.has(chave)) return;
+            const ultimoRegistro =
+                ultimosRegistros.current.get(chave);
 
-        registrando.current.add(chave);
+            const atingiuConfiancaAlerta =
+                elegivelParaAlerta &&
+                ultimoRegistro !== undefined &&
+                ultimoRegistro.confianca < confiancaMinima;
 
-        const nomeSom = traduzirSom(melhorResultado.classe);
-        const confianca = Number((melhorResultado.pontuacao * 100).toFixed(2));
-        const dataHora = formatarLocalDateTimeParaDto(new Date());
+            if (
+                ultimoRegistro &&
+                agora - ultimoRegistro.instante < INTERVALO_REGISTRO &&
+                !atingiuConfiancaAlerta
+            ) continue;
 
-        registrarEvento(
-            {
-                tipoSom: nomeSom,
-                nivelConfianca: confianca,
-                idAmbiente: contexto.ambiente.id,
-                dataHora
-            },
-            token
-        )
-            .then(evento => {
-                if (obterToken() !== token) return;
+            if (registrando.current.has(chave)) continue;
 
-                ultimosRegistros.current.set(chave, Date.now());
+            registrando.current.add(chave);
 
-                setEventos(anteriores => [
-                    evento,
-                    ...anteriores.filter(item => item.id !== evento.id)
-                ]);
+            const nomeSom = traduzirSom(resultado.classe);
 
-                setErro(null);
-            })
-            .catch(exception => {
-                if (obterToken() !== token) return;
+            const confianca = Number(
+                confiancaAtual.toFixed(2)
+            );
 
-                ultimosRegistros.current.set(chave, Date.now());
+            const dataHora =
+                formatarLocalDateTimeParaDto(new Date());
 
-                enfileirarRegistroOffline(
-                    `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
+            registrarEvento(
+                {
+                    tipoSom: nomeSom,
+                    nivelConfianca: confianca,
+                    idAmbiente: contexto.ambiente.id,
                     dataHora
-                );
-                setItensPendentesSincronizacao(lerFilaOffline());
+                },
+                token
+            )
+                .then(evento => {
 
-                setErro(
-                    exception instanceof Error
-                        ? exception.message
-                        : 'Erro ao salvar detecção.'
-                );
-            })
-            .finally(() => {
-                if (obterToken() === token) {
-                    registrando.current.delete(chave);
-                }
-            });
+                    if (obterToken() !== token) return;
+
+                    ultimosRegistros.current.set(chave, {
+                        instante: Date.now(),
+                        confianca: confiancaAtual
+                    });
+
+                    if (elegivelParaAlerta) {
+                        idsAlertaveis.current.add(evento.id);
+                    }
+
+                    setEventos(anteriores => [
+                        evento,
+                        ...anteriores.filter(
+                            item => item.id !== evento.id
+                        )
+                    ]);
+
+                    setErro(null);
+                })
+                .catch(exception => {
+
+                    if (obterToken() !== token) return;
+
+                    ultimosRegistros.current.set(chave, {
+                        instante: Date.now(),
+                        confianca: confiancaAtual
+                    });
+
+                    enfileirarRegistroOffline(
+                        `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
+                        dataHora
+                    );
+
+                    setItensPendentesSincronizacao(
+                        lerFilaOffline()
+                    );
+
+                    setErro(
+                        exception instanceof Error
+                            ? exception.message
+                            : 'Erro ao salvar deteccao.'
+                    );
+                })
+                .finally(() => {
+                    if (obterToken() === token) {
+                        registrando.current.delete(chave);
+                    }
+                });
+        }
     }, [
         habilitado,
         contexto,
@@ -334,6 +386,7 @@ export function usePersistenciaSons(
 
     return {
         eventos,
+        idsAlertaveis: idsAlertaveis.current,
         ambiente: contexto?.ambiente ?? null,
         pendentesSincronizacao: itensPendentesSincronizacao.length,
         itensPendentesSincronizacao,

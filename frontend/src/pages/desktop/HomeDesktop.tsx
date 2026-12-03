@@ -23,7 +23,7 @@ interface AlertItem {
     sound: string;
     time: string;
     confidence: string;
-    level: 'Alto' | 'Médio' | 'Crítico' | 'Baixo';
+    level: 'Alto' | 'Médio' | 'Crítico' | 'Baixo' | 'Não classificado';
     isNew?: boolean;
 }
 
@@ -601,7 +601,7 @@ export function HomeDesktop({
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                    {/* Últimos alertas */}
+                    {/* Últimas detecções */}
 
                     <div className="lg:col-span-2 bg-[#111029] p-6 rounded-3xl border border-white/5 shadow-xl">
 
@@ -609,7 +609,7 @@ export function HomeDesktop({
 
                             <div>
                                 <h3 className="font-bold text-sm">
-                                    Últimos alertas
+                                    Últimas detecções
                                 </h3>
 
                                 <p className="text-[11px] text-purple-300/60">

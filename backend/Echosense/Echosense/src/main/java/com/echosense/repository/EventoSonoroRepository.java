@@ -11,4 +11,13 @@ public interface EventoSonoroRepository extends JpaRepository<EventoSonoro, Long
     List<EventoSonoro> findByAmbienteIdOrderByDataHoraDesc(Long ambienteId);
     Optional<EventoSonoro> findByIdAndAmbienteId(Long id, Long ambienteId);
     List<EventoSonoro> findByAmbienteIdAndDataHoraBetween(Long ambienteId, LocalDateTime inicio, LocalDateTime fim);
+
+    List<EventoSonoro> findByUsuarioIdOrderByDataHoraDesc(
+            Long usuarioId
+    );
+
+    Optional<EventoSonoro> findByIdAndUsuarioId(
+            Long id,
+            Long usuarioId
+    );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Home, Clock, Search, Bell, User, HelpCircle, MessageSquare, PhoneCall, Send } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Home, Clock, Search, Bell, User, HelpCircle, PhoneCall, Send } from 'lucide-react';
 
 interface HelpSupportProps {
     onBack: () => void;
