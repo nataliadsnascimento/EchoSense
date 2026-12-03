@@ -184,8 +184,14 @@ export function App() {
 
     // === Usuário ===
 
-    const [userName, setUserName] = useState('');
-    const [userEmail, setUserEmail] = useState('');
+    const usuarioInicial = obterUsuario();
+
+    const [userName, setUserName] = useState(
+        usuarioInicial ? obterNomeCompleto() : ''
+    );
+    const [userEmail, setUserEmail] = useState(
+        usuarioInicial ? usuarioInicial.email : ''
+    );
 
     // === Ambientes ===
 
@@ -213,7 +219,7 @@ export function App() {
     // === Persistência dos sons ===
 
     const configuracaoDeteccao =
-    useConfiguracaoDeteccao();
+        useConfiguracaoDeteccao();
 
     const persistenciaHabilitada =
         ambienteConfirmado &&
@@ -223,6 +229,7 @@ export function App() {
     const {
         eventos,
         ambiente,
+        pendentesSincronizacao,
         carregando,
         erro
     } = usePersistenciaSons(
@@ -232,6 +239,21 @@ export function App() {
         persistenciaHabilitada,
         configuracaoDeteccao.confiancaMinima
     );
+
+    useEffect(() => {
+
+        const handleOnline = () => {
+            if (persistenciaHabilitada && pendentesSincronizacao > 0) {
+                window.location.reload();
+            }
+        };
+
+        window.addEventListener('online', handleOnline);
+
+        return () =>
+            window.removeEventListener('online', handleOnline);
+
+    }, [persistenciaHabilitada, pendentesSincronizacao]);
 
     const [idsExcluidos, setIdsExcluidos] =
         useState<number[]>([]);
@@ -503,6 +525,7 @@ export function App() {
             void configurarAmbiente(nome);
         }
     };
+
     // === Excluir evento real ===
 
     const excluirEventoSelecionado = async (id = detalhesAlertaDesktop?.id) => {
@@ -582,6 +605,7 @@ export function App() {
             setTelaAtual(tab);
         }
     };
+
     // === Navegação desktop ===
 
     const navegarDesktop = (pagina: string) => {
@@ -959,34 +983,34 @@ export function App() {
 
         if (telaAtual === 'configuracoes') {
 
-    return (
-        <SettingsDesktop
-            onConfigurarAmbiente={() => void configurarAmbiente()}
-            userName={userName}
-            userEmail={userEmail}
-            currentEnvironment={ambienteAtual}
+            return (
+                <SettingsDesktop
+                    onConfigurarAmbiente={() => void configurarAmbiente()}
+                    userName={userName}
+                    userEmail={userEmail}
+                    currentEnvironment={ambienteAtual}
 
-            confiancaMinima={
-                configuracaoDeteccao.confiancaMinima
-            }
+                    confiancaMinima={
+                        configuracaoDeteccao.confiancaMinima
+                    }
 
-            salvandoConfianca={
-                configuracaoDeteccao.salvando
-            }
+                    salvandoConfianca={
+                        configuracaoDeteccao.salvando
+                    }
 
-            erroConfianca={
-                configuracaoDeteccao.erro
-            }
+                    erroConfianca={
+                        configuracaoDeteccao.erro
+                    }
 
-            onAlterarConfianca={
-                configuracaoDeteccao.alterarConfianca
-            }
+                    onAlterarConfianca={
+                        configuracaoDeteccao.alterarConfianca
+                    }
 
-            onNavigate={navegarDesktop}
-            onLogout={realizarLogout}
-        />
-    );
-}
+                    onNavigate={navegarDesktop}
+                    onLogout={realizarLogout}
+                />
+            );
+        }
 
         // Alertas
         // A integração das notificações permanece pendente.
@@ -1009,7 +1033,7 @@ export function App() {
                             title: alertaAtual.sound,
 
                             confidence:
-                                alertaAtual.confidence,
+                            alertaAtual.confidence,
 
                             dateOrTime: alertaAtual.time,
 
@@ -1454,6 +1478,7 @@ export function App() {
             </main>
         );
     };
+
     if (isMobile) {
         return renderMobile();
     }
@@ -1471,11 +1496,11 @@ export function App() {
                     className="fixed bottom-4 left-4 z-50 max-w-sm"
                 >
 
-                    {(erro || erroOperacao) ? (
+                    {(erro || erroOperacao || configuracaoDeteccao.erro) ? (
 
                         <div className="bg-red-100 border border-red-300 text-red-800 p-3 rounded-xl shadow-lg text-sm">
 
-                            {erroOperacao || erro}
+                            {erroOperacao || erro || configuracaoDeteccao.erro}
 
                             {erroOperacao && (
 
@@ -1501,6 +1526,12 @@ export function App() {
 
                         <div className="bg-white p-3 rounded-xl shadow-lg text-sm">
                             Excluindo evento...
+                        </div>
+
+                    ) : pendentesSincronizacao > 0 ? (
+
+                        <div className="bg-amber-100 border border-amber-300 text-amber-900 p-3 rounded-xl shadow-lg text-sm">
+                            {pendentesSincronizacao} registro(s) pendente(s) de sincronização.
                         </div>
 
                     ) : !ambiente ? (
