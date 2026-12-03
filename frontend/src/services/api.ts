@@ -3,9 +3,14 @@ const API_URL = (
 ).replace(/\/+$/, '');
 
 let onUnauthorizedCallback: (() => void) | null = null;
+let tokenProvider: (() => string | null) | null = null;
 
 export function configurarCallbackNaoAutorizado(cb: (() => void) | null): void {
     onUnauthorizedCallback = cb;
+}
+
+export function configurarProvedorToken(provider: (() => string | null) | null): void {
+    tokenProvider = provider;
 }
 
 export async function requisicaoApi<T>(
@@ -21,14 +26,14 @@ export async function requisicaoApi<T>(
         headers.set('Content-Type', 'application/json');
     }
 
-    if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
+    const tokenEfetivo = token ?? tokenProvider?.() ?? undefined;
+
+    if (tokenEfetivo) {
+        headers.set('Authorization', `Bearer ${tokenEfetivo}`);
     }
 
-    const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-
     const resposta = await fetch(
-        `${API_URL}${normalizedEndpoint}`,
+        `${API_URL}${endpoint}`,
         {
             ...opcoes,
             headers
@@ -36,7 +41,7 @@ export async function requisicaoApi<T>(
     );
 
     if (resposta.status === 401) {
-        if (token && onUnauthorizedCallback) {
+        if (tokenEfetivo && onUnauthorizedCallback) {
             onUnauthorizedCallback();
         }
         throw new Error('Credenciais inválidas ou sessão expirada.');
