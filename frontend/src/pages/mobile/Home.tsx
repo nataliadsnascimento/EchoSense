@@ -1,18 +1,17 @@
 import type { MonitoramentoAudio } from '../../hooks/useMonitoramentoAudio.js';
 import type { EventoSonoroResponse } from '../../services/eventosSonoros';
+import { BottomNav } from '../../components/BottomNav';
 import {
     Home as HomeIcon,
-    Clock,
-    Search,
-    Bell,
-    User,
     Briefcase,
     MapPin,
     Pause,
     Play,
     ChevronRight,
     Volume2,
-    RefreshCw
+    RefreshCw,
+    User,
+    Bell
 } from 'lucide-react';
 
 interface HomeProps {
@@ -32,7 +31,6 @@ interface HomeProps {
 export function Home({
                          userName = 'Usuário',
                          onOpenSidebar,
-                         onNavigateToDetect,
                          onNavigateToHistory,
                          onNavigate,
                          ambiente,
@@ -269,54 +267,7 @@ export function Home({
                 </div>
             </div>
 
-            {/* Navegação Inferior */}
-            <nav className="absolute bottom-0 left-0 right-0 h-16 bg-white border-t border-purple-50 grid grid-cols-5 items-center justify-items-center px-1 z-20 shadow-md">
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('inicio')}
-                    className="flex flex-col items-center gap-0.5 cursor-pointer"
-                >
-                    <div className="bg-[#EEE8FC] px-3.5 py-1 rounded-full flex items-center justify-center">
-                        <HomeIcon size={18} className="text-[#5C3C92]" />
-                    </div>
-                    <span className="text-[10px] font-bold text-[#5C3C92]">Início</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => {
-                        onNavigateToHistory?.();
-                        onNavigate?.('historico');
-                    }}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Clock size={20} />
-                    <span className="text-[10px] font-medium">Histórico</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={onNavigateToDetect}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Search size={20} />
-                    <span className="text-[10px] font-medium">Detectar</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('alertas')}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <Bell size={20} />
-                    <span className="text-[10px] font-medium">Alertas</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onNavigate?.('perfil')}
-                    className="flex flex-col items-center gap-0.5 text-gray-400 hover:text-[#5C3C92] cursor-pointer"
-                >
-                    <User size={20} />
-                    <span className="text-[10px] font-medium">Perfil</span>
-                </button>
-            </nav>
+            <BottomNav activeTab="inicio" onNavigate={onNavigate} />
         </div>
     );
 }

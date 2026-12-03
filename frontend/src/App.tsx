@@ -14,6 +14,7 @@ import {
 } from './services/autenticacao';
 
 import { excluirEvento } from './services/eventosSonoros';
+import { getSoundIconComponent } from './components/SoundIcon';
 
 // === Desktop ===
 
@@ -65,40 +66,6 @@ import { Sidebar } from './components/Sidebar';
 import { ConfirmModal } from './components/ConfirmModal';
 
 // === Funções auxiliares ===
-
-function getSoundIcon(soundName: string) {
-
-    const name = soundName.toLowerCase();
-
-    if (name.includes('campainha') || name.includes('doorbell'))
-        return '🔔';
-
-    if (name.includes('bebê') || name.includes('choro') ||
-        name.includes('baby') || name.includes('crying'))
-        return '👶';
-
-    if (name.includes('incêndio') || name.includes('fogo') ||
-        name.includes('alarme') || name.includes('alarm') ||
-        name.includes('siren'))
-        return '🚨';
-
-    if (name.includes('cão') || name.includes('cachorro') ||
-        name.includes('latido') || name.includes('dog') ||
-        name.includes('bark'))
-        return '🐕';
-
-    if (name.includes('porta') || name.includes('batida') ||
-        name.includes('door') || name.includes('knock'))
-        return '🚪';
-
-    if (name.includes('speech') || name.includes('fala'))
-        return '🗣️';
-
-    if (name.includes('music') || name.includes('música'))
-        return '🎵';
-
-    return '🔊';
-}
 
 function obterTipoAmbiente(nome: string): string {
 
@@ -314,7 +281,7 @@ export function App() {
         soundName: string;
         confidence: string;
         time: string;
-        icon?: string;
+        icon?: React.ReactNode;
     } | null>(null);
 
     const alertasFisicos = useAlertasFisicosMobile(
@@ -383,7 +350,7 @@ export function App() {
             confidence: `${Math.round(novo.confianca)}%`,
             time: formatarDataHora(novo.dataHora),
             environment: novo.ambiente?.nomeAmbiente || ambienteAtual,
-            icon: getSoundIcon(nomeDoSom)
+            icon: getSoundIconComponent(nomeDoSom, 18)
         });
 
     }, [
@@ -413,7 +380,7 @@ export function App() {
 
     const [detalhesAlertaSelecionado, setDetalhesAlertaSelecionado] = useState<{
         id?: number;
-        icon?: string;
+        icon?: React.ReactNode;
         title: string;
         confidence: string;
         dateOrTime: string;
@@ -1172,7 +1139,7 @@ export function App() {
                     name: nomeSom,
                     confidence: `${Math.round(e.confianca)}%`,
                     time: formatarDataHora(e.dataHora),
-                    icon: getSoundIcon(nomeSom)
+                    icon: getSoundIconComponent(nomeSom, 18)
                 };
             });
 
@@ -1194,7 +1161,7 @@ export function App() {
                 name: tituloLimpo || 'Detecção offline',
                 time: horaFormatada,
                 date: dataFormatada,
-                icon: getSoundIcon(tituloLimpo)
+                icon: getSoundIconComponent(tituloLimpo, 18)
             };
         });
 
@@ -1215,7 +1182,7 @@ export function App() {
                 confidence: `${Math.round(evento.confianca)}%`,
                 dateOrTime: formatarDataHora(evento.dataHora),
                 environment: evento.ambiente?.nomeAmbiente ?? ambienteAtual,
-                icon: getSoundIcon(nomeSom)
+                icon: getSoundIconComponent(nomeSom, 18)
             });
 
             setDetalhesAlertaDesktop({
@@ -1359,6 +1326,7 @@ export function App() {
                                 <DetectedSounds
                                     soundsList={listaAlertas}
                                     onBack={() => setTelaAtual('home')}
+                                    onNavigate={handleNavigation}
                                     onSelectAlert={item => {
                                         const evento = eventosVisiveis.find(
                                             e => e.id === Number(item.id)
@@ -1425,6 +1393,7 @@ export function App() {
                                     onAtualizarUsuario={handleAtualizarUsuario}
                                     onConfigurar={() => void configurarAmbiente()}
                                     onVoltar={() => setTelaAtual('home')}
+                                    onNavigate={handleNavigation}
                                     onSair={realizarLogout}
                                 />
                             )}

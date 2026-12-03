@@ -6,6 +6,7 @@ import {
     obterUsuario,
     type UsuarioAutenticado
 } from '../../services/autenticacao';
+import { BottomNav } from '../../components/BottomNav';
 import {
     ChevronLeft,
     ChevronRight,
@@ -32,6 +33,7 @@ interface Props {
     onConfigurar: () => void;
     onVoltar: () => void;
     onSair: () => void;
+    onNavigate?: (tab: string) => void;
 }
 
 function dividirNomeSobrenome(nomeCompleto: string): { nome: string; sobrenome: string } {
@@ -60,6 +62,7 @@ export function MobileSettings({
                                    onConfigurar,
                                    onVoltar,
                                    onSair,
+                                   onNavigate,
                                    alertasFisicos
                                }: Props) {
     const [modalAberto, setModalAberto] = useState<'editar' | 'senha' | null>(null);
@@ -180,204 +183,213 @@ export function MobileSettings({
     }
 
     return (
-        <section className="flex-1 overflow-y-auto bg-[#F8F7FA] p-5 pb-8 text-gray-800 font-sans relative">
-            {/* Topo */}
-            <button
-                type="button"
-                onClick={onVoltar}
-                className="text-[#5D4A88] hover:text-[#4A2E7A] font-semibold text-sm flex items-center gap-1 cursor-pointer"
-            >
-                <ChevronLeft size={18} strokeWidth={2.2} />
-                <span>Voltar</span>
-            </button>
+        <section className="flex-1 bg-[#F8F7FA] flex flex-col font-sans relative overflow-hidden text-gray-800">
+            <div className="w-full h-7 bg-[#4C3B78] shrink-0" />
 
-            <div className="mt-4 mb-5">
-                <h1 className="text-xl font-bold text-[#4A2E7A] tracking-tight">
-                    Meu perfil
-                </h1>
-                <p className="text-xs text-gray-500 mt-0.5">
-                    Gerencie sua conta, ambiente e alertas
-                </p>
-            </div>
-
-            {/* Cartão do usuário */}
-            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-[#EEE8FC] text-[#5D4A88] flex items-center justify-center shrink-0">
-                    <User size={22} strokeWidth={2} />
-                </div>
-                <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-gray-900 truncate">{nome}</p>
-                    <p className="text-xs text-gray-500 truncate">{email}</p>
-                    <span className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        Conta ativa
-                    </span>
-                </div>
-            </div>
-
-            {/* Conta e segurança */}
-            <div className="rounded-2xl bg-white mb-4 border border-purple-100/80 shadow-xs overflow-hidden">
-                <button
-                    type="button"
-                    onClick={() => abrirModal('editar')}
-                    className="w-full p-4 flex items-center justify-between gap-3 border-b border-gray-100 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
-                >
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
-                            <Pencil size={17} strokeWidth={2} />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-xs font-bold text-gray-800">Editar perfil</p>
-                            <p className="text-[11px] text-gray-500 truncate">Nome, sobrenome e e-mail</p>
-                        </div>
-                    </div>
-                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() => abrirModal('senha')}
-                    className="w-full p-4 flex items-center justify-between gap-3 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
-                >
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
-                            <LockKeyhole size={17} strokeWidth={2} />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-xs font-bold text-gray-800">Alterar senha</p>
-                            <p className="text-[11px] text-gray-500 truncate">Atualize sua senha de acesso</p>
-                        </div>
-                    </div>
-                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
-                </button>
-            </div>
-
-            {/* Ambiente atual */}
-            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs">
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
-                            <MapPin size={18} strokeWidth={2} />
-                        </div>
-                        <div className="min-w-0">
-                            <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 block">
-                                Ambiente atual
-                            </span>
-                            <strong className="text-sm font-bold text-gray-800 capitalize block truncate">
-                                {ambiente}
-                            </strong>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    onClick={onConfigurar}
-                    className="w-full mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-[#5D4A88] hover:text-[#4A2E7A] cursor-pointer"
-                >
-                    <span>Configurar ambiente e sons</span>
-                    <ChevronRight size={16} strokeWidth={2.2} />
-                </button>
-            </div>
-
-            {/* Confiança mínima */}
-            <div className="rounded-2xl bg-white p-4 mb-4 border border-purple-100/80 shadow-xs">
-                <div className="flex items-center gap-2.5 mb-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
-                        <Sliders size={16} strokeWidth={2} />
-                    </div>
-                    <label
-                        htmlFor="confianca-mobile"
-                        className="text-sm font-bold text-gray-800"
-                    >
-                        Confiança mínima
-                    </label>
-                </div>
-
-                <select
-                    id="confianca-mobile"
-                    disabled={salvando || confianca === null}
-                    value={confianca ?? ''}
-                    onChange={(e) => onAlterar(Number(e.target.value))}
-                    className="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-800 focus:outline-none focus:border-[#5D4A88]"
-                >
-                    {confianca === null && <option value="">Indisponível</option>}
-                    {[50, 60, 70, 80, 90].map((n) => (
-                        <option key={n} value={n}>
-                            {n}%
-                        </option>
-                    ))}
-                </select>
-
-                {salvando && (
-                    <p className="text-xs text-[#5D4A88] font-medium mt-2">
-                        Salvando...
-                    </p>
-                )}
-
-                {erro && (
-                    <p role="alert" className="text-xs text-red-600 mt-2">
-                        {erro}
-                    </p>
-                )}
-            </div>
-
-            {/* Flash e vibração */}
-            <div className="rounded-2xl bg-white p-4 mb-5 border border-purple-100/80 shadow-xs">
-                <div className="flex items-center gap-2.5 mb-1.5">
-                    <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
-                        <Zap size={16} strokeWidth={2} />
-                    </div>
-                    <h2 className="text-sm font-bold text-gray-800">
-                        Flash e vibração
-                    </h2>
-                </div>
-
-                <p className="text-xs text-gray-500 mb-3.5 pl-10.5">
-                    {alertasFisicos.ativo
-                        ? 'Alertas físicos habilitados nesta sessão.'
-                        : 'Alertas físicos desativados.'}
-                </p>
-
-                <button
-                    type="button"
-                    disabled={alertasFisicos.ocupado}
-                    onClick={() => void alertasFisicos.testar()}
-                    className="w-full bg-[#5D4A88] hover:bg-[#4A2E7A] transition-colors text-white rounded-xl py-3 px-4 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
-                >
-                    {alertasFisicos.ocupado
-                        ? 'Testando...'
-                        : alertasFisicos.ativo
-                            ? 'Testar flash e vibração'
-                            : 'Ativar e testar flash e vibração'}
-                </button>
-
-                {alertasFisicos.ativo && (
+            <div className="flex-1 p-4 pb-24 overflow-y-auto">
+                {/* Cabeçalho */}
+                <div className="flex items-center justify-between mb-4 mt-2">
                     <button
                         type="button"
-                        onClick={alertasFisicos.desativar}
-                        className="w-full mt-2.5 py-2 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                        onClick={onVoltar}
+                        aria-label="Voltar"
+                        className="p-1.5 rounded-xl text-gray-700 hover:text-[#5D4A88] hover:bg-purple-50 transition-colors cursor-pointer"
                     >
-                        Desativar alertas físicos
+                        <ChevronLeft size={22} strokeWidth={2.2} />
                     </button>
-                )}
 
-                {alertasFisicos.mensagem && (
-                    <p role="status" className="text-xs mt-3 text-gray-600 leading-relaxed">
-                        {alertasFisicos.mensagem}
+                    <h1 className="text-lg font-bold text-[#5D4A88] tracking-tight">
+                        Meu perfil
+                    </h1>
+
+                    <div className="w-8" />
+                </div>
+
+                <p className="text-xs text-gray-500 mb-4">
+                    Gerencie sua conta, ambiente e alertas
+                </p>
+
+                {/* Cartão do usuário */}
+                <div className="rounded-[20px] bg-white p-4 mb-3.5 border border-gray-100 shadow-xs flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-full bg-[#EEE8FC] text-[#5D4A88] flex items-center justify-center shrink-0">
+                        <User size={22} strokeWidth={2} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-gray-900 truncate">{nome}</p>
+                        <p className="text-xs text-gray-500 truncate">{email}</p>
+                        <span className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Conta ativa
+                        </span>
+                    </div>
+                </div>
+
+                {/* Conta e segurança */}
+                <div className="rounded-[20px] bg-white mb-3.5 border border-gray-100 shadow-xs overflow-hidden">
+                    <button
+                        type="button"
+                        onClick={() => abrirModal('editar')}
+                        className="w-full p-4 flex items-center justify-between gap-3 border-b border-gray-100 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
+                    >
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                                <Pencil size={17} strokeWidth={2} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-xs font-bold text-gray-800">Editar perfil</p>
+                                <p className="text-[11px] text-gray-500 truncate">Nome, sobrenome e e-mail</p>
+                            </div>
+                        </div>
+                        <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => abrirModal('senha')}
+                        className="w-full p-4 flex items-center justify-between gap-3 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
+                    >
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                                <LockKeyhole size={17} strokeWidth={2} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-xs font-bold text-gray-800">Alterar senha</p>
+                                <p className="text-[11px] text-gray-500 truncate">Atualize sua senha de acesso</p>
+                            </div>
+                        </div>
+                        <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                    </button>
+                </div>
+
+                {/* Ambiente atual */}
+                <div className="rounded-[20px] bg-white p-4 mb-3.5 border border-gray-100 shadow-xs">
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                                <MapPin size={18} strokeWidth={2} />
+                            </div>
+                            <div className="min-w-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 block">
+                                    Ambiente atual
+                                </span>
+                                <strong className="text-xs font-bold text-gray-800 capitalize block truncate">
+                                    {ambiente}
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={onConfigurar}
+                        className="w-full mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-[#5D4A88] hover:text-[#4C3B78] cursor-pointer"
+                    >
+                        <span>Configurar ambiente e sons</span>
+                        <ChevronRight size={16} strokeWidth={2.2} />
+                    </button>
+                </div>
+
+                {/* Confiança mínima */}
+                <div className="rounded-[20px] bg-white p-4 mb-3.5 border border-gray-100 shadow-xs">
+                    <div className="flex items-center gap-2.5 mb-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                            <Sliders size={16} strokeWidth={2} />
+                        </div>
+                        <label
+                            htmlFor="confianca-mobile"
+                            className="text-xs font-bold text-gray-800"
+                        >
+                            Confiança mínima
+                        </label>
+                    </div>
+
+                    <select
+                        id="confianca-mobile"
+                        disabled={salvando || confianca === null}
+                        value={confianca ?? ''}
+                        onChange={(e) => onAlterar(Number(e.target.value))}
+                        className="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2.5 text-xs font-medium text-gray-800 focus:outline-none focus:border-[#5D4A88]"
+                    >
+                        {confianca === null && <option value="">Indisponível</option>}
+                        {[50, 60, 70, 80, 90].map((n) => (
+                            <option key={n} value={n}>
+                                {n}%
+                            </option>
+                        ))}
+                    </select>
+
+                    {salvando && (
+                        <p className="text-xs text-[#5D4A88] font-medium mt-2">
+                            Salvando...
+                        </p>
+                    )}
+
+                    {erro && (
+                        <p role="alert" className="text-xs text-red-600 mt-2">
+                            {erro}
+                        </p>
+                    )}
+                </div>
+
+                {/* Flash e vibração */}
+                <div className="rounded-[20px] bg-white p-4 mb-4 border border-gray-100 shadow-xs">
+                    <div className="flex items-center gap-2.5 mb-1.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                            <Zap size={16} strokeWidth={2} />
+                        </div>
+                        <h2 className="text-xs font-bold text-gray-800">
+                            Flash e vibração
+                        </h2>
+                    </div>
+
+                    <p className="text-[11px] text-gray-500 mb-3.5 pl-10.5">
+                        {alertasFisicos.ativo
+                            ? 'Alertas físicos habilitados nesta sessão.'
+                            : 'Alertas físicos desativados.'}
                     </p>
-                )}
+
+                    <button
+                        type="button"
+                        disabled={alertasFisicos.ocupado}
+                        onClick={() => void alertasFisicos.testar()}
+                        className="w-full bg-[#5D4A88] hover:bg-[#4C3B78] transition-colors text-white rounded-xl py-3 px-4 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                        {alertasFisicos.ocupado
+                            ? 'Testando...'
+                            : alertasFisicos.ativo
+                                ? 'Testar flash e vibração'
+                                : 'Ativar e testar flash e vibração'}
+                    </button>
+
+                    {alertasFisicos.ativo && (
+                        <button
+                            type="button"
+                            onClick={alertasFisicos.desativar}
+                            className="w-full mt-2.5 py-2 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                        >
+                            Desativar alertas físicos
+                        </button>
+                    )}
+
+                    {alertasFisicos.mensagem && (
+                        <p role="status" className="text-xs mt-3 text-gray-600 leading-relaxed">
+                            {alertasFisicos.mensagem}
+                        </p>
+                    )}
+                </div>
+
+                {/* Sair da conta */}
+                <button
+                    type="button"
+                    onClick={onSair}
+                    className="w-full rounded-xl bg-white hover:bg-red-50 border border-red-200 py-3 px-4 text-red-600 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                    <LogOut size={16} strokeWidth={2} />
+                    <span>Sair da conta</span>
+                </button>
             </div>
 
-            {/* Sair da conta */}
-            <button
-                type="button"
-                onClick={onSair}
-                className="w-full rounded-xl bg-white hover:bg-red-50 border border-red-200 py-3 px-4 text-red-600 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-                <LogOut size={17} strokeWidth={2} />
-                <span>Sair da conta</span>
-            </button>
+            <BottomNav activeTab="perfil" onNavigate={onNavigate} />
 
             {/* Modal Editar Perfil / Alterar Senha */}
             {modalAberto && (
@@ -390,7 +402,7 @@ export function MobileSettings({
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-base font-bold text-[#4A2E7A]">
+                            <h2 className="text-base font-bold text-[#5D4A88]">
                                 {modalAberto === 'editar' ? 'Editar perfil' : 'Alterar senha'}
                             </h2>
                             <button
@@ -406,7 +418,7 @@ export function MobileSettings({
                         {modalAberto === 'editar' ? (
                             <form onSubmit={handleSalvarPerfil} className="flex flex-col gap-3">
                                 <div>
-                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Nome</label>
+                                    <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Nome</label>
                                     <input
                                         type="text"
                                         required
@@ -417,7 +429,7 @@ export function MobileSettings({
                                 </div>
 
                                 <div>
-                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Sobrenome</label>
+                                    <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Sobrenome</label>
                                     <input
                                         type="text"
                                         value={sobrenomeEdit}
@@ -427,7 +439,7 @@ export function MobileSettings({
                                 </div>
 
                                 <div>
-                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">E-mail</label>
+                                    <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">E-mail</label>
                                     <input
                                         type="email"
                                         required
@@ -461,7 +473,7 @@ export function MobileSettings({
                                     <button
                                         type="submit"
                                         disabled={salvandoModal}
-                                        className="flex-1 py-2.5 rounded-xl bg-[#4A2E7A] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                        className="flex-1 py-2.5 rounded-xl bg-[#5D4A88] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                                     >
                                         {salvandoModal ? 'Salvando...' : 'Salvar'}
                                     </button>
@@ -470,7 +482,7 @@ export function MobileSettings({
                         ) : (
                             <form onSubmit={handleSalvarSenha} className="flex flex-col gap-3">
                                 <div>
-                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Nova senha</label>
+                                    <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Nova senha</label>
                                     <input
                                         type="password"
                                         required
@@ -483,7 +495,7 @@ export function MobileSettings({
                                 </div>
 
                                 <div>
-                                    <label className="block text-[11px] font-bold text-[#4A2E7A] mb-1">Confirmar nova senha</label>
+                                    <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Confirmar nova senha</label>
                                     <input
                                         type="password"
                                         required
@@ -518,7 +530,7 @@ export function MobileSettings({
                                     <button
                                         type="submit"
                                         disabled={salvandoModal}
-                                        className="flex-1 py-2.5 rounded-xl bg-[#4A2E7A] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                        className="flex-1 py-2.5 rounded-xl bg-[#5D4A88] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                                     >
                                         {salvandoModal ? 'Salvando...' : 'Alterar'}
                                     </button>
