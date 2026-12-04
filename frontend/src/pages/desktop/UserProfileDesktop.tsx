@@ -12,7 +12,11 @@ import {
     MonitorSmartphone,
     SlidersHorizontal,
     Gauge,
-    X
+    X,
+    Laptop,
+    Smartphone,
+    Tablet,
+    CheckCircle2
 } from 'lucide-react';
 
 import { SidebarDesktop } from '../../components/SidebarDesktop';
@@ -35,32 +39,113 @@ interface UserProfileDesktopProps {
     onLogout?: () => void;
 }
 
-const opcoesPerfil = [
-    {
-        id: 'editar',
-        titulo: 'Editar perfil',
-        descricao: 'Nome, sobrenome e e-mail',
-        Icone: Pencil
-    },
-    {
-        id: 'senha',
-        titulo: 'Alterar senha',
-        descricao: 'Atualize sua senha de acesso',
-        Icone: LockKeyhole
-    },
-    {
-        id: 'dispositivos',
-        titulo: 'Dispositivos',
-        descricao: '3 dispositivos conectados',
-        Icone: MonitorSmartphone
-    },
-    {
-        id: 'preferencias',
-        titulo: 'Preferências',
-        descricao: 'Idioma e acessibilidade',
-        Icone: SlidersHorizontal
+interface DispositivoConectado {
+    id: string;
+    nome: string;
+    detalhe: string;
+    tipo: 'desktop' | 'mobile' | 'tablet';
+    atual?: boolean;
+    ultimoAcesso: string;
+}
+
+interface PreferenciasUsuario {
+    alertaTelaCheia: boolean;
+    altoContraste: boolean;
+}
+
+const STORAGE_DISPOSITIVOS_KEY = '@echosense:dispositivos_usuario';
+const STORAGE_PREFERENCIAS_KEY = '@echosense:preferencias_usuario';
+
+function detectarDispositivoAtual(): DispositivoConectado {
+    if (typeof navigator === 'undefined') {
+        return {
+            id: 'atual',
+            nome: 'Navegador Web',
+            detalhe: 'Sessão desktop',
+            tipo: 'desktop',
+            atual: true,
+            ultimoAcesso: 'Ativo agora'
+        };
     }
-];
+
+    const ua = navigator.userAgent;
+    const sistema = ua.includes('Windows')
+        ? 'Windows'
+        : ua.includes('Mac')
+            ? 'macOS'
+            : ua.includes('Linux')
+                ? 'Linux'
+                : 'Computador';
+
+    const navegador = ua.includes('Edg/')
+        ? 'Microsoft Edge'
+        : ua.includes('Chrome/')
+            ? 'Google Chrome'
+            : ua.includes('Firefox/')
+                ? 'Mozilla Firefox'
+                : 'Navegador Web';
+
+    return {
+        id: 'atual',
+        nome: `${sistema} (${navegador})`,
+        detalhe: 'Este dispositivo • Sessão principal',
+        tipo: 'desktop',
+        atual: true,
+        ultimoAcesso: 'Ativo agora'
+    };
+}
+
+function carregarDispositivosIniciais(): DispositivoConectado[] {
+    const atual = detectarDispositivoAtual();
+
+    try {
+        const salvo = localStorage.getItem(STORAGE_DISPOSITIVOS_KEY);
+        if (salvo) {
+            const lista = JSON.parse(salvo) as DispositivoConectado[];
+            if (Array.isArray(lista) && lista.length > 0) {
+                return [atual, ...lista.filter((item) => item.id !== 'atual')];
+            }
+        }
+    } catch {
+    }
+
+    return [
+        atual,
+        {
+            id: 'mobile-1',
+            nome: 'Smartphone Android',
+            detalhe: 'App EchoSense • Alertas físicos ativos',
+            tipo: 'mobile',
+            ultimoAcesso: 'Sincronizado hoje'
+        },
+        {
+            id: 'tablet-1',
+            nome: 'Painel Sala de Estar',
+            detalhe: 'Monitoramento contínuo de ambiente',
+            tipo: 'tablet',
+            ultimoAcesso: 'Há 2 horas'
+        }
+    ];
+}
+
+function carregarPreferenciasIniciais(): PreferenciasUsuario {
+    try {
+        const salvo = localStorage.getItem(STORAGE_PREFERENCIAS_KEY);
+        if (salvo) {
+            const parsed = JSON.parse(salvo) as Partial<PreferenciasUsuario>;
+            return {
+                alertaTelaCheia: parsed.alertaTelaCheia ?? true,
+                altoContraste: parsed.altoContraste ?? false
+            };
+        }
+    } catch {
+    }
+
+    return {
+        alertaTelaCheia: true,
+        altoContraste: false,
+    };
+}
 
 function dividirNomeSobrenome(nomeCompleto: string): { nome: string; sobrenome: string } {
     const partes = nomeCompleto.trim().split(/\s+/).filter(Boolean);
@@ -100,6 +185,13 @@ export function UserProfileDesktop({
     const [novaSenha, setNovaSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
 
+    const [dispositivos, setDispositivos] = useState<DispositivoConectado[]>(
+        () => carregarDispositivosIniciais()
+    );
+    const [preferencias, setPreferencias] = useState<PreferenciasUsuario>(
+        () => carregarPreferenciasIniciais()
+    );
+
     const [salvandoModal, setSalvandoModal] = useState(false);
     const [erroModal, setErroModal] = useState<string | null>(null);
     const [sucessoModal, setSucessoModal] = useState<string | null>(null);
@@ -111,6 +203,36 @@ export function UserProfileDesktop({
         setSobrenomeEdit(atual?.sobrenome || partes.sobrenome);
         setEmailEdit(userEmail || atual?.email || '');
     }, [userName, userEmail]);
+
+    const opcoesPerfil = [
+        {
+            id: 'editar',
+            titulo: 'Editar perfil',
+            descricao: 'Nome, sobrenome e e-mail',
+            Icone: Pencil
+        },
+        {
+            id: 'senha',
+            titulo: 'Alterar senha',
+            descricao: 'Atualize sua senha de acesso',
+            Icone: LockKeyhole
+        },
+        {
+            id: 'dispositivos',
+            titulo: 'Dispositivos',
+            descricao:
+                dispositivos.length === 1
+                    ? '1 dispositivo conectado'
+                    : `${dispositivos.length} dispositivos conectados`,
+            Icone: MonitorSmartphone
+        },
+        {
+            id: 'preferencias',
+            titulo: 'Preferências',
+            descricao: 'Alertas visuais e acessibilidade',
+            Icone: SlidersHorizontal
+        }
+    ];
 
     const opcaoAberta = opcoesPerfil.find(
         (opcao) => opcao.id === opcaoSelecionada
@@ -206,6 +328,31 @@ export function UserProfileDesktop({
             );
         } finally {
             setSalvandoModal(false);
+        }
+    }
+
+    function handleRemoverDispositivo(id: string) {
+        const atualizados = dispositivos.filter((item) => item.id !== id || item.atual);
+        setDispositivos(atualizados);
+        try {
+            localStorage.setItem(STORAGE_DISPOSITIVOS_KEY, JSON.stringify(atualizados));
+        } catch {
+        }
+        setSucessoModal('Dispositivo desconectado da conta.');
+    }
+
+    function handleSalvarPreferencias(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        try {
+            localStorage.setItem(STORAGE_PREFERENCIAS_KEY, JSON.stringify(preferencias));
+            document.documentElement.classList.toggle(
+                'alto-contraste',
+                Boolean(preferencias.altoContraste)
+            );
+            setErroModal(null);
+            setSucessoModal('Preferências salvas com sucesso.');
+        } catch {
+            setErroModal('Não foi possível salvar as preferências localmente.');
         }
     }
 
@@ -596,26 +743,157 @@ export function UserProfileDesktop({
                                     </button>
                                 </div>
                             </form>
-                        ) : (
-                            <>
-                                <p className="mt-3 text-sm text-[#B4AEC9]">
-                                    {opcaoAberta.descricao}
+                        ) : opcaoAberta.id === 'dispositivos' ? (
+                            <div className="mt-4 flex flex-col gap-3">
+                                <p className="text-xs text-[#B4AEC9]">
+                                    Gerencie os aparelhos autorizados a sincronizar alertas na sua conta.
                                 </p>
 
-                                <p className="mt-5 rounded-xl border border-[#2C2747] bg-[#1C1830] p-4 text-sm text-[#E5E0F5]">
-                                    Esta opção está preparada visualmente.
-                                    A integração será realizada posteriormente
-                                    pela equipe.
-                                </p>
+                                <div className="mt-1 flex flex-col gap-2.5">
+                                    {dispositivos.map((disp) => {
+                                        const IconeDisp =
+                                            disp.tipo === 'mobile'
+                                                ? Smartphone
+                                                : disp.tipo === 'tablet'
+                                                    ? Tablet
+                                                    : Laptop;
+
+                                        return (
+                                            <div
+                                                key={disp.id}
+                                                className="flex items-center justify-between gap-3 rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5"
+                                            >
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#3B2F63] bg-[#251E3D] text-[#C4B2FF]">
+                                                        <IconeDisp size={18} />
+                                                    </div>
+
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                            <p className="truncate text-sm font-semibold text-white">
+                                                                {disp.nome}
+                                                            </p>
+                                                            {disp.atual && (
+                                                                <span className="inline-flex items-center gap-1 rounded-full border border-[#254938] bg-[#172E23] px-2 py-0.5 text-[10px] font-medium text-[#6EE7A8]">
+                                                                    <CheckCircle2 size={10} />
+                                                                    Atual
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="truncate text-xs text-[#B4AEC9] mt-0.5">
+                                                            {disp.detalhe}
+                                                        </p>
+                                                        <p className="text-[11px] text-[#9A94B2] mt-0.5">
+                                                            {disp.ultimoAcesso}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {!disp.atual && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRemoverDispositivo(disp.id)}
+                                                        className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 cursor-pointer"
+                                                    >
+                                                        Desconectar
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {sucessoModal && (
+                                    <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                                        {sucessoModal}
+                                    </p>
+                                )}
 
                                 <button
                                     type="button"
                                     onClick={() => setOpcaoSelecionada(null)}
-                                    className="mt-6 w-full rounded-xl bg-[#6C47FF] px-4 py-3 text-sm font-semibold text-white hover:bg-[#5836E0] cursor-pointer"
+                                    className="mt-3 w-full rounded-xl bg-[#6C47FF] px-4 py-3 text-sm font-semibold text-white hover:bg-[#5836E0] cursor-pointer"
                                 >
-                                    Fechar
+                                    Concluir
                                 </button>
-                            </>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleSalvarPreferencias} className="mt-4 flex flex-col gap-4">
+
+                                <div className="flex flex-col gap-2.5">
+                                    <label className="flex items-center justify-between gap-3 rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5 cursor-pointer">
+                                        <div>
+                                            <div className="text-sm font-semibold text-white">
+                                                Alerta visual em tela cheia
+                                            </div>
+                                            <div className="text-xs text-[#B4AEC9]">
+                                                Exibe destaque imediato ao detectar sons críticos
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="checkbox"
+                                            checked={preferencias.alertaTelaCheia}
+                                            onChange={(e) =>
+                                                setPreferencias((prev) => ({
+                                                    ...prev,
+                                                    alertaTelaCheia: e.target.checked
+                                                }))
+                                            }
+                                            className="h-4 w-4 accent-[#6C47FF]"
+                                        />
+                                    </label>
+
+                                    <label className="flex items-center justify-between gap-3 rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5 cursor-pointer">
+                                        <div>
+                                            <div className="text-sm font-semibold text-white">
+                                                Alto contraste na leitura
+                                            </div>
+                                            <div className="text-xs text-[#B4AEC9]">
+                                                Reforça bordas e tipografia para maior legibilidade
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="checkbox"
+                                            checked={preferencias.altoContraste}
+                                            onChange={(e) =>
+                                                setPreferencias((prev) => ({
+                                                    ...prev,
+                                                    altoContraste: e.target.checked
+                                                }))
+                                            }
+                                            className="h-4 w-4 accent-[#6C47FF]"
+                                        />
+                                    </label>
+                                </div>
+
+                                {erroModal && (
+                                    <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                                        {erroModal}
+                                    </p>
+                                )}
+
+                                {sucessoModal && (
+                                    <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                                        {sucessoModal}
+                                    </p>
+                                )}
+
+                                <div className="mt-2 flex gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setOpcaoSelecionada(null)}
+                                        className="flex-1 rounded-xl border border-[#352C57] bg-transparent px-4 py-3 text-sm font-semibold text-[#B4AEC9] hover:bg-[#25203E] cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="flex-1 rounded-xl bg-[#6C47FF] px-4 py-3 text-sm font-semibold text-white hover:bg-[#5836E0] cursor-pointer"
+                                    >
+                                        Salvar preferências
+                                    </button>
+                                </div>
+                            </form>
                         )}
                     </div>
                 </div>

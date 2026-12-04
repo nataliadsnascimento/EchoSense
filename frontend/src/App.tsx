@@ -132,6 +132,18 @@ export function App() {
 
     }, []);
 
+    useEffect(() => {
+        try {
+            const salvo = localStorage.getItem('@echosense:preferencias_usuario');
+            if (salvo) {
+                const { altoContraste } = JSON.parse(salvo);
+                document.documentElement.classList.toggle('alto-contraste', Boolean(altoContraste));
+            }
+        } catch {
+        }
+    }, []);
+
+
     // === Navegação ===
 
     const [telaAtual, setTelaAtual] =
@@ -242,6 +254,24 @@ export function App() {
     const [excluindo, setExcluindo] =
         useState(false);
 
+    const [mostrarAvisoPendentes, setMostrarAvisoPendentes] =
+        useState(false);
+
+    useEffect(() => {
+        if (!persistenciaHabilitada || pendentesSincronizacao <= 0) {
+            setMostrarAvisoPendentes(false);
+            return;
+        }
+
+        setMostrarAvisoPendentes(true);
+
+        const timer = window.setTimeout(() => {
+            setMostrarAvisoPendentes(false);
+        }, 4000);
+
+        return () => window.clearTimeout(timer);
+    }, [persistenciaHabilitada, pendentesSincronizacao]);
+
     const eventosVisiveis = (Array.isArray(eventos) ? eventos : []).filter(
         (evento): evento is EventoSonoroResponse =>
             Boolean(evento) &&
@@ -284,6 +314,24 @@ export function App() {
         time: string;
         icon?: React.ReactNode;
     } | null>(null);
+
+    const [alertaTelaCheiaAtivo, setAlertaTelaCheiaAtivo] = useState(true);
+
+    useEffect(() => {
+        try {
+            const salvo = localStorage.getItem('@echosense:preferencias_usuario');
+            if (salvo) {
+                const parsed = JSON.parse(salvo);
+                setAlertaTelaCheiaAtivo(parsed.alertaTelaCheia ?? true);
+            } else {
+                setAlertaTelaCheiaAtivo(true);
+            }
+        } catch {
+            setAlertaTelaCheiaAtivo(true);
+        }
+    }, [alertaAtivo]);
+
+    const [idsAlertasReconhecidos, setIdsAlertasReconhecidos] = useState<string[]>([]);
 
     const alertasFisicos = useAlertasFisicosMobile(
         isMobile && persistenciaHabilitada,
@@ -999,26 +1047,46 @@ export function App() {
 
         if (telaAtual === 'alertas') {
 
+            const filaAlertas = eventosVisiveis
+                .filter(evento =>
+                    evento.ambiente?.id === ambiente?.id &&
+                    !idsAlertasReconhecidos.includes(String(evento.id)) &&
+                    (configuracaoDeteccao.confiancaMinima === null ||
+                        evento.confianca >= configuracaoDeteccao.confiancaMinima)
+                )
+                .sort((a, b) => b.id - a.id)
+                .map(evento => ({
+                    id: String(evento.id),
+                    sound: evento.tipoSom.nomeSom,
+                    confidence: evento.confianca,
+                    time: formatarDataHora(evento.dataHora),
+                    environment: evento.ambiente?.nomeAmbiente || ambienteAtual,
+                    description: `Som de ${evento.tipoSom.nomeSom} detectado no ambiente ${evento.ambiente?.nomeAmbiente || ambienteAtual}.`
+                }));
+
+            const [alertaPrincipal, ...restanteDaFila] = filaAlertas;
+
             return (
                 <AlertDetectedDesktop
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
 
-                    alert={null}
-                    pendingAlerts={[]}
+                    alert={alertaPrincipal ?? null}
+                    pendingAlerts={restanteDaFila}
+
+                    onAcknowledge={(alertId) => {
+                        setIdsAlertasReconhecidos(anteriores =>
+                            anteriores.includes(alertId) ? anteriores : [...anteriores, alertId]
+                        );
+                    }}
 
                     onViewDetails={(alertaAtual) => {
-
                         setDetalhesAlertaDesktop({
-
+                            id: Number(alertaAtual.id),
                             title: alertaAtual.sound,
-
-                            confidence:
-                            alertaAtual.confidence,
-
+                            confidence: alertaAtual.confidence,
                             dateOrTime: alertaAtual.time,
-
                             environment:
                                 alertaAtual.environment ||
                                 ambienteAtual
@@ -1548,7 +1616,7 @@ export function App() {
                             Excluindo evento...
                         </div>
 
-                    ) : pendentesSincronizacao > 0 ? (
+                    ) : mostrarAvisoPendentes && pendentesSincronizacao > 0 ? (
 
                         <div className="bg-amber-100 border border-amber-300 text-amber-900 p-3 rounded-xl shadow-lg text-sm">
                             {pendentesSincronizacao} registro(s) pendente(s) de sincronização.
@@ -1563,6 +1631,13 @@ export function App() {
                     ) : null}
 
                 </div>
+            )}
+
+            {alertaAtivo && alertaTelaCheiaAtivo && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed inset-0 z-40 border-4 border-[#A78BFA] shadow-[inset_0_0_40px_rgba(167,139,250,0.45)] animate-pulse"
+                />
             )}
         </>
     );

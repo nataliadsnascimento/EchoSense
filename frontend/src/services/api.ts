@@ -69,5 +69,9 @@ export async function requisicaoApi<T>(
         return undefined as T;
     }
 
-    return JSON.parse(conteudo) as T;
+    try {
+        return JSON.parse(conteudo) as T;
+    } catch {
+        return conteudo as T;
+    }
 }

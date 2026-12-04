@@ -313,18 +313,32 @@ export function usePersistenciaSons(
             const dataHora =
                 formatarLocalDateTimeParaDto(new Date());
 
-            registrarEvento(
-                {
-                    tipoSom: nomeSom,
-                    nivelConfianca: confianca,
-                    idAmbiente: contexto.ambiente.id,
-                    dataHora
-                },
-                token
-            )
-                .then(evento => {
+            if (!navigator.onLine) {
+                ultimosRegistros.current.set(chave, {
+                    instante: Date.now(),
+                    confianca: confiancaAtual
+                });
+                registrando.current.delete(chave);
 
-                    if (obterToken() !== token) return;
+                enfileirarRegistroOffline(
+                    `EVENTO_SONORO:${nomeSom} (${confianca}%) em ${contexto.ambiente.nomeAmbiente}`,
+                    dataHora
+                );
+                setItensPendentesSincronizacao(lerFilaOffline());
+                continue;
+            }
+
+        registrarEvento(
+            {
+                tipoSom: nomeSom,
+                nivelConfianca: confianca,
+                idAmbiente: contexto.ambiente.id,
+                dataHora
+            },
+            token
+        )
+            .then(evento => {
+                if (obterToken() !== token) return;
 
                     ultimosRegistros.current.set(chave, {
                         instante: Date.now(),
