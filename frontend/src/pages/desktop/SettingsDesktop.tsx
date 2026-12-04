@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 
 import { SidebarDesktop } from '../../components/SidebarDesktop';
+import {
+    lerPreferenciasPiscarTela,
+    notificarMonitorAdicional,
+    salvarPreferenciasPiscarTela
+} from '../../services/preferenciasAlerta';
 
 interface SettingsDesktopProps {
     onConfigurarAmbiente?: () => void;
@@ -124,10 +129,6 @@ export function SettingsDesktop({
         90
     ];
 
-    // Sensibilidade ainda pendente de integração
-
-
-
     // Sincronização ainda pendente de integração
 
     const [
@@ -137,23 +138,64 @@ export function SettingsDesktop({
 
     // Preferências de alertas ainda locais
 
+    const prefsSalvas = lerPreferenciasPiscarTela();
+
     const [alertas, setAlertas] =
         useState<Record<ChaveAlerta, boolean>>({
             flash: true,
             vibracao: true,
-            piscarTela: true,
-            piscarTelaExtra: true
+            piscarTela: prefsSalvas.piscarTelaAtual,
+            piscarTelaExtra: prefsSalvas.piscarTelaAdicional
         });
+
+    const [testePiscandoAtual, setTestePiscandoAtual] = useState(false);
 
     const [aviso, setAviso] =
         useState('');
 
     function alterarAlerta(id: ChaveAlerta) {
+        const proximoValor = !alertas[id];
 
         setAlertas(anteriores => ({
             ...anteriores,
-            [id]: !anteriores[id]
+            [id]: proximoValor
         }));
+
+        if (id === 'piscarTela') {
+            salvarPreferenciasPiscarTela({ piscarTelaAtual: proximoValor });
+        } else if (id === 'piscarTelaExtra') {
+            salvarPreferenciasPiscarTela({ piscarTelaAdicional: proximoValor });
+            if (proximoValor) {
+                notificarMonitorAdicional('Teste de monitor adicional', '98%');
+            }
+        }
+    }
+
+    function testarAlertasVisuais() {
+        const prefs = lerPreferenciasPiscarTela();
+
+        if (!prefs.piscarTelaAtual && !prefs.piscarTelaAdicional) {
+            setAviso('Ative "Piscar tela" no monitor atual ou adicional para testar.');
+            return;
+        }
+
+        if (prefs.piscarTelaAtual) {
+            setTestePiscandoAtual(true);
+            window.setTimeout(() => setTestePiscandoAtual(false), 1800);
+        }
+
+        if (prefs.piscarTelaAdicional) {
+            notificarMonitorAdicional('Campainha', '98%');
+        }
+
+        const destinos = [
+            prefs.piscarTelaAtual ? 'monitor atual' : null,
+            prefs.piscarTelaAdicional ? 'monitor adicional' : null
+        ]
+            .filter(Boolean)
+            .join(' e ');
+
+        setAviso(`Sinal visual disparado no ${destinos}.`);
     }
 
     // Alterar confiança mínima real
@@ -180,6 +222,12 @@ export function SettingsDesktop({
     return (
         <div className="flex min-h-screen w-full bg-[#0F0D18] font-sans text-[#F3F1F8]">
 
+            {testePiscandoAtual && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed inset-0 z-50 animate-pulse border-8 border-[#EF232C] bg-[#EF232C]/25"
+                />
+            )}
             {/* CONTEÚDO PRINCIPAL */}
 
             <div className="flex min-w-0 flex-1 flex-col">
@@ -309,7 +357,7 @@ export function SettingsDesktop({
                                     Ajuste a confiança mínima para controlar o registro dos sons.
                                 </p>
                             </div>
-{/* CONFIANÇA MÍNIMA REAL */}
+                            {/* CONFIANÇA MÍNIMA REAL */}
 
                             <button
                                 type="button"
@@ -483,7 +531,13 @@ export function SettingsDesktop({
                                                 alterarAlerta(id)
                                             }
 
-                                            rotulo={`Ativar ${titulo}`}
+                                            rotulo={
+                                                id === 'piscarTelaExtra'
+                                                    ? 'Ativar Piscar tela no monitor adicional'
+                                                    : id === 'piscarTela'
+                                                        ? 'Ativar Piscar tela no monitor atual'
+                                                        : `Ativar ${titulo}`
+                                            }
 
                                         />
 
@@ -500,11 +554,7 @@ export function SettingsDesktop({
                                 <button
                                     type="button"
 
-                                    onClick={() =>
-                                        setAviso(
-                                            'A integração dos alertas ainda está pendente.'
-                                        )
-                                    }
+                                    onClick={testarAlertasVisuais}
 
                                     className="w-full rounded-xl border border-[#2C2747] bg-[#1C1830] px-4 py-3 text-xs font-semibold text-white transition-colors hover:border-[#7A5AF8] hover:bg-[#25203E] cursor-pointer"
                                 >

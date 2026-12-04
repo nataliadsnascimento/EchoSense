@@ -14,6 +14,11 @@ import {
     type UsuarioAutenticado
 } from './services/autenticacao';
 
+import {
+    lerPreferenciasPiscarTela,
+    notificarMonitorAdicional
+} from './services/preferenciasAlerta';
+
 import { excluirEvento } from './services/eventosSonoros';
 import { getSoundIconComponent } from './components/SoundIcon';
 
@@ -33,7 +38,7 @@ import { AdvancedAnalysisDesktop } from './pages/desktop/AdvancedAnalysisDesktop
 import { SoundDetectorDesktop } from './pages/desktop/SoundDetectorDesktop';
 import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
 import { AlertHistoryDesktop } from './pages/desktop/AlertHistoryDesktop';
-import { AlertDetectedDesktop } from './pages/desktop/AlertDetectedDesktop';
+import { AlertDetectedDesktop, type DetectedAlertData } from './pages/desktop/AlertDetectedDesktop';
 import { AlertDetailsDesktop } from './pages/desktop/AlertDetailsDesktop';
 import { AboutDesktop } from './pages/desktop/AboutDesktop';
 import { HelpSupportDesktop } from './pages/desktop/HelpSupportDesktop';
@@ -317,21 +322,8 @@ export function App() {
         icon?: React.ReactNode;
     } | null>(null);
 
-    const [alertaTelaCheiaAtivo, setAlertaTelaCheiaAtivo] = useState(true);
-
-    useEffect(() => {
-        try {
-            const salvo = localStorage.getItem('@echosense:preferencias_usuario');
-            if (salvo) {
-                const parsed = JSON.parse(salvo);
-                setAlertaTelaCheiaAtivo(parsed.alertaTelaCheia ?? true);
-            } else {
-                setAlertaTelaCheiaAtivo(true);
-            }
-        } catch {
-            setAlertaTelaCheiaAtivo(true);
-        }
-    }, [alertaAtivo]);
+    const [estourarAlertaDesktop, setEstourarAlertaDesktop] = useState(false);
+    const [filaAlertasDesktop, setFilaAlertasDesktop] = useState<DetectedAlertData[]>([]);
 
     const [idsAlertasReconhecidos, setIdsAlertasReconhecidos] = useState<string[]>([]);
 
@@ -398,6 +390,9 @@ export function App() {
         if (!novo) return;
 
         const nomeDoSom = novo.tipoSom?.nomeSom ?? 'Som detectado';
+        const confiancaFormatada = `${Math.round(novo.confianca)}%`;
+        const horarioFormatado = formatarDataHora(novo.dataHora);
+        const nomeAmbienteEvento = novo.ambiente?.nomeAmbiente || ambienteAtual;
 
         setAlertaAtivo(anterior => anterior ?? {
             id: novo.id,
@@ -407,6 +402,29 @@ export function App() {
             environment: novo.ambiente?.nomeAmbiente || ambienteAtual,
             icon: getSoundIconComponent(nomeDoSom, 18)
         });
+
+        if (!isMobile) {
+            const alertaDesktop: DetectedAlertData = {
+                id: String(novo.id),
+                sound: nomeDoSom,
+                confidence: Math.round(novo.confianca),
+                time: horarioFormatado,
+                environment: nomeAmbienteEvento,
+                description: `Som de ${nomeDoSom} detectado no ambiente ${nomeAmbienteEvento}.`
+            };
+
+            setFilaAlertasDesktop(anteriores =>
+                anteriores.some(item => item.id === alertaDesktop.id)
+                    ? anteriores
+                    : [alertaDesktop, ...anteriores]
+            );
+            setEstourarAlertaDesktop(true);
+
+            const prefs = lerPreferenciasPiscarTela();
+            if (prefs.piscarTelaAdicional) {
+                notificarMonitorAdicional(nomeDoSom, confiancaFormatada);
+            }
+        }
 
     }, [
         eventos,
@@ -507,6 +525,8 @@ export function App() {
         void monitoramento.parar();
 
         setAlertaAtivo(null);
+        setEstourarAlertaDesktop(false);
+        setFilaAlertasDesktop([]);
         setDetalhesAlertaSelecionado(null);
         setDetalhesAlertaDesktop(null);
 
@@ -551,6 +571,8 @@ export function App() {
 
             setAmbienteConfirmado(false);
             setAlertaAtivo(null);
+            setEstourarAlertaDesktop(false);
+            setFilaAlertasDesktop([]);
             setSonsSelecionados([]);
             setAmbienteEscolhido(tipo);
             setNomeOutro(tipo === 'outro' ? novoAmbiente : '');
@@ -653,6 +675,7 @@ export function App() {
     const navegarDesktop = (pagina: string) => {
 
         setAlertaAtivo(null);
+        setEstourarAlertaDesktop(false);
 
         if (pagina === 'inicio' || pagina === 'home') {
 
@@ -713,52 +736,78 @@ export function App() {
 
     const renderDesktop = () => {
 
-        if (alertaAtivo) {
+        if (estourarAlertaDesktop || alertaAtivo) {
+            const alertaFallback: DetectedAlertData | null = alertaAtivo
+                ? {
+                    id: String(alertaAtivo.id ?? Date.now()),
+                    sound: alertaAtivo.soundName,
+                    confidence: alertaAtivo.confidence,
+                    time: alertaAtivo.time,
+                    environment: alertaAtivo.environment || ambienteAtual,
+                    description: `Som de ${alertaAtivo.soundName} detectado no ambiente ${alertaAtivo.environment || ambienteAtual}.`
+                }
+                : null;
+
+            const listaFila = filaAlertasDesktop.length > 0
+                ? filaAlertasDesktop
+                : alertaFallback
+                    ? [alertaFallback]
+                    : [];
 
             return (
-                <AlertScreenDesktop
+                <AlertDetectedDesktop
                     userName={userName}
                     userEmail={userEmail}
-                    soundName={alertaAtivo.soundName}
-                    confidence={alertaAtivo.confidence}
-                    time={alertaAtivo.time}
-                    icon={alertaAtivo.icon}
-
-                    onDismiss={() => {
-                        setAlertaAtivo(null);
-                        setTelaAtual('home');
-                    }}
-
-                    onViewDetails={() => {
-
-                        setDetalhesAlertaDesktop({
-                            id: alertaAtivo.id,
-                            title: alertaAtivo.soundName,
-                            confidence: alertaAtivo.confidence,
-                            dateOrTime: alertaAtivo.time,
-                            environment: alertaAtivo.environment || ambienteAtual
+                    currentEnvironment={ambienteAtual}
+                    alert={listaFila[0] ?? alertaFallback}
+                    pendingAlerts={listaFila.slice(1)}
+                    onAcknowledge={(alertId) => {
+                        setIdsAlertasReconhecidos(anteriores =>
+                            anteriores.includes(alertId) ? anteriores : [...anteriores, alertId]
+                        );
+                        setFilaAlertasDesktop(anteriores => {
+                            const restantes = anteriores.filter(item => item.id !== alertId);
+                            if (restantes.length === 0) {
+                                setEstourarAlertaDesktop(false);
+                                setAlertaAtivo(null);
+                                setTelaAtual('home');
+                            } else if (alertaAtivo && String(alertaAtivo.id) === alertId) {
+                                setAlertaAtivo({
+                                    id: Number(restantes[0].id) || undefined,
+                                    soundName: restantes[0].sound,
+                                    confidence: typeof restantes[0].confidence === 'number'
+                                        ? `${restantes[0].confidence}%`
+                                        : restantes[0].confidence,
+                                    time: restantes[0].time,
+                                    environment: restantes[0].environment || ambienteAtual,
+                                    icon: getSoundIconComponent(restantes[0].sound, 18)
+                                });
+                            }
+                            return restantes;
                         });
-
+                    }}
+                    onViewDetails={(alertaAtual) => {
+                        setDetalhesAlertaDesktop({
+                            id: Number(alertaAtual.id),
+                            title: alertaAtual.sound,
+                            confidence: alertaAtual.confidence,
+                            dateOrTime: alertaAtual.time,
+                            environment: alertaAtual.environment || ambienteAtual
+                        });
+                        setEstourarAlertaDesktop(false);
                         setAlertaAtivo(null);
                         setTelaAtual('detalhes-alerta');
                     }}
-
-                    onNavigateToHome={() =>
-                        navegarDesktop('home')
-                    }
-
-                    onNavigateToHistory={() =>
-                        navegarDesktop('historico-alertas')
-                    }
-
-                    onNavigateToDetect={() =>
-                        navegarDesktop('detected-sounds')
-                    }
-
-                    onNavigateToAlerts={() =>
-                        navegarDesktop('alertas')
-                    }
-
+                    onNavigate={(pagina) => {
+                        setEstourarAlertaDesktop(false);
+                        setAlertaAtivo(null);
+                        navegarDesktop(pagina);
+                    }}
+                    onNavigateToHistory={() => {
+                        setEstourarAlertaDesktop(false);
+                        setAlertaAtivo(null);
+                        navegarDesktop('historico-alertas');
+                    }}
                     onLogout={realizarLogout}
                 />
             );

@@ -11,6 +11,11 @@ import {
 } from 'lucide-react';
 import { SidebarDesktop } from '../../components/SidebarDesktop';
 
+import {
+    lerPreferenciasPiscarTela,
+    notificarMonitorAdicional
+} from '../../services/preferenciasAlerta';
+
 export type AlertPriority = 'Crítico' | 'Alto' | 'Médio' | 'Baixo';
 
 export interface DetectedAlertData {
@@ -152,12 +157,28 @@ export function AlertDetectedDesktop({
     const [queue, setQueue] = useState<DetectedAlertData[]>(incomingQueue);
     const [showDetails, setShowDetails] = useState(false);
 
+    const [piscarAtualAtivo, setPiscarAtualAtivo] = useState<boolean>(
+        () => lerPreferenciasPiscarTela().piscarTelaAtual
+    );
+
     useEffect(() => {
         setQueue(incomingQueue);
         setShowDetails(false);
     }, [incomingQueue]);
 
     const activeAlert = queue[0] ?? null;
+
+    useEffect(() => {
+        const prefs = lerPreferenciasPiscarTela();
+        setPiscarAtualAtivo(prefs.piscarTelaAtual);
+
+        if (activeAlert && !activeAlert.id.startsWith('sim-') && prefs.piscarTelaAdicional) {
+            notificarMonitorAdicional(
+                activeAlert.sound,
+                formatConfidenceLabel(activeAlert.confidence)
+            );
+        }
+    }, [activeAlert?.id]);
 
     function handleAcknowledge() {
         if (!activeAlert) {
@@ -183,6 +204,13 @@ export function AlertDetectedDesktop({
 
     return (
         <div className="flex h-screen w-full overflow-hidden bg-[#060624] font-sans text-white">
+            {activeAlert && piscarAtualAtivo && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed inset-0 z-50 animate-pulse border-8 border-[#EF232C] bg-[#EF232C]/20 shadow-[inset_0_0_60px_rgba(239,35,44,0.45)]"
+                />
+            )}
+
             {/* ÁREA PRINCIPAL DO ALERTA */}
             <main className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10">
                 {/* Brilho radial sutil atrás do sino */}
