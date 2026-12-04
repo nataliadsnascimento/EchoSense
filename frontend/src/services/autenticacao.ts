@@ -1,4 +1,4 @@
-import { configurarCallbackNaoAutorizado, requisicaoApi } from './api';
+import { configurarCallbackNaoAutorizado, requisicaoApi, configurarProvedorToken } from './api';
 
 const STORAGE_TOKEN_KEY = '@echosense:token';
 const STORAGE_USER_KEY = '@echosense:usuario';
@@ -50,6 +50,7 @@ let usuarioSessao: UsuarioAutenticado | null = lerUsuarioSalvo();
 configurarCallbackNaoAutorizado(() => {
     encerrarSessao();
 });
+configurarProvedorToken(() => tokenSessao);
 
 async function finalizarSessaoComToken(token: string): Promise<UsuarioAutenticado> {
     if (typeof token !== 'string' || !token.trim()) {
@@ -155,8 +156,8 @@ export async function atualizarDadosUsuario(
         email: dados.email.trim()
     };
 
-    if (dados.senha && dados.senha.trim()) {
-        payload.senha = dados.senha;
+    if (!tokenSessao) {
+        throw new Error('Sessão expirada. Faça login novamente.');
     }
 
     const atualizado = await requisicaoApi<UsuarioAutenticado>(
@@ -164,7 +165,8 @@ export async function atualizarDadosUsuario(
         {
             method: 'PUT',
             body: JSON.stringify(payload)
-        }
+        },
+        tokenSessao
     );
 
     const usuarioNormalizado: UsuarioAutenticado = {
