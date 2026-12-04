@@ -23,7 +23,7 @@ interface AlertItem {
     sound: string;
     time: string;
     confidence: string;
-    level: 'Alto' | 'Médio' | 'Crítico' | 'Baixo' | 'Não classificado';
+    level: 'Alto' | 'Médio' | 'Crítico' | 'Normal';
     isNew?: boolean;
 }
 
@@ -691,7 +691,7 @@ export function HomeDesktop({
                                                 'bg-amber-500/20 text-amber-400';
                                         }
 
-                                        if (alert.level === 'Baixo') {
+                                        if (alert.level === 'Normal') {
                                             badgeColor =
                                                 'bg-emerald-500/20 text-emerald-400';
                                         }
