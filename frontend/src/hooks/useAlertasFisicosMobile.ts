@@ -8,9 +8,8 @@ import {
 
 export function useAlertasFisicosMobile(
     habilitado: boolean,
-    alertaId?: number
+    sinalAlertaFisico: number
 ) {
-
     const [ativo, setAtivo] = useState(false);
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
@@ -18,7 +17,8 @@ export function useAlertasFisicosMobile(
     const ativoRef = useRef(false);
     const ocupadoRef = useRef(false);
     const versao = useRef(0);
-    const ultimoAlerta = useRef<number | undefined>(undefined);
+
+    const ultimoAlerta = useRef(sinalAlertaFisico);
 
     useEffect(() => {
 
@@ -40,6 +40,8 @@ export function useAlertasFisicosMobile(
 
         if (!habilitado || ocupadoRef.current) return;
 
+        if (!teste && !ativoRef.current) return;
+
         const atual = versao.current;
 
         ocupadoRef.current = true;
@@ -47,17 +49,17 @@ export function useAlertasFisicosMobile(
 
         try {
 
-            if (!window.isSecureContext) {
-                throw new Error('A câmera precisa de uma conexão segura.');
-            }
-
-            const disponivel = await prepararLanterna();
+            const flashDisponivel =
+                await prepararLanterna();
 
             if (atual !== versao.current) return;
 
-            if (!disponivel) {
+            const vibracaoDisponivel =
+                typeof navigator.vibrate === 'function';
+
+            if (!flashDisponivel && !vibracaoDisponivel) {
                 throw new Error(
-                    'Flash indisponível. Verifique a câmera, as permissões e o navegador.'
+                    'Flash e vibracao indisponiveis neste navegador.'
                 );
             }
 
@@ -69,12 +71,15 @@ export function useAlertasFisicosMobile(
             await dispararAlertaCelular();
 
             if (teste && atual === versao.current) {
+
                 setMensagem(
-                    'Teste solicitado. Confira se o flash acendeu e o celular vibrou.'
+                    flashDisponivel
+                        ? 'Alertas automaticos ativados. A camera permanece preparada enquanto o recurso estiver ativo.'
+                        : 'Vibracao ativada. Flash indisponivel.'
                 );
             }
 
-        } catch (e) {
+        } catch (erro) {
 
             if (atual === versao.current) {
 
@@ -82,15 +87,19 @@ export function useAlertasFisicosMobile(
                 setAtivo(false);
 
                 setMensagem(
-                    e instanceof Error
-                        ? e.message
-                        : 'Não foi possível acionar o flash.'
+                    erro instanceof Error
+                        ? erro.message
+                        : 'Falha no alerta fisico.'
                 );
+
+                await desligarAlertasCelular();
             }
 
         } finally {
 
-            await desligarAlertasCelular();
+            if (atual !== versao.current) {
+                await desligarAlertasCelular();
+            }
 
             ocupadoRef.current = false;
             setOcupado(false);
@@ -100,27 +109,23 @@ export function useAlertasFisicosMobile(
 
     useEffect(() => {
 
-        if (
-            alertaId === undefined ||
-            ultimoAlerta.current === alertaId
-        ) return;
+        if (ultimoAlerta.current === sinalAlertaFisico) return;
 
-        ultimoAlerta.current = alertaId;
+        ultimoAlerta.current = sinalAlertaFisico;
 
         if (ativoRef.current) {
             void executar(false);
         }
 
-    }, [alertaId, executar]);
+    }, [sinalAlertaFisico, executar]);
 
     const desativar = () => {
 
         versao.current++;
-
         ativoRef.current = false;
 
         setAtivo(false);
-        setMensagem('Alertas físicos desativados.');
+        setMensagem('Alertas fisicos desativados.');
 
         void desligarAlertasCelular();
     };

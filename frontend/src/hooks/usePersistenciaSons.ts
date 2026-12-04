@@ -125,6 +125,13 @@ export function usePersistenciaSons(
 
     const idsAlertaveis = useRef(new Set<number>());
 
+    const [sinalAlertaFisico, setSinalAlertaFisico] =
+        useState(0);
+
+    const ultimosAlertasFisicos = useRef(
+        new Map<string, number>()
+    );
+
     const registrando = useRef(
         new Set<string>()
     );
@@ -156,6 +163,7 @@ export function usePersistenciaSons(
 
         ultimosRegistros.current.clear();
         idsAlertaveis.current.clear();
+        ultimosAlertasFisicos.current.clear();
         registrando.current.clear();
     }, [token]);
 
@@ -286,6 +294,19 @@ export function usePersistenciaSons(
             const chave = `${contexto.ambiente.id}:${classe}`;
             const agora = Date.now();
 
+            if (confiancaAtual >= confiancaMinima) {
+
+                const ultimoAlerta =
+                    ultimosAlertasFisicos.current.get(chave) ?? 0;
+
+                if (agora - ultimoAlerta >= INTERVALO_REGISTRO) {
+
+                    ultimosAlertasFisicos.current.set(chave, agora);
+
+                    setSinalAlertaFisico(anterior => anterior + 1);
+                }
+            }
+
             const ultimoRegistro =
                 ultimosRegistros.current.get(chave);
 
@@ -387,6 +408,7 @@ export function usePersistenciaSons(
     return {
         eventos,
         idsAlertaveis: idsAlertaveis.current,
+        sinalAlertaFisico,
         ambiente: contexto?.ambiente ?? null,
         pendentesSincronizacao: itensPendentesSincronizacao.length,
         itensPendentesSincronizacao,

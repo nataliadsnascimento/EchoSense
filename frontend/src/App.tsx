@@ -1,3 +1,4 @@
+import { classificarNivelSom } from './services/classificacaoNivel';
 import { useAlertasFisicosMobile } from './hooks/useAlertasFisicosMobile';
 import { useConfiguracaoDeteccao } from './hooks/useConfiguracaoDeteccao';
 import { useState, useEffect, useRef } from 'react';
@@ -208,6 +209,7 @@ export function App() {
         itensPendentesSincronizacao,
         sincronizarAgora,
         idsAlertaveis,
+        sinalAlertaFisico,
         carregando,
         erro
     } = usePersistenciaSons(
@@ -260,7 +262,7 @@ export function App() {
 
         confidence: `${Math.round(evento.confianca)}%`,
 
-        level: 'Não classificado',
+        level: classificarNivelSom(evento.tipoSom?.nomeSom ?? ''),
 
         environment: evento.ambiente?.nomeAmbiente ?? ambienteAtual
     }));
@@ -287,7 +289,7 @@ export function App() {
 
     const alertasFisicos = useAlertasFisicosMobile(
         isMobile && persistenciaHabilitada,
-        alertaAtivo?.id
+        sinalAlertaFisico
     );
 
     const eventosVistos = useRef<{
@@ -831,7 +833,7 @@ export function App() {
                             sound: evento.tipoSom.nomeSom,
                             time: formatarDataHora(evento.dataHora),
                             confidence: `${Math.round(evento.confianca)}%`,
-                            level: 'Não classificado' as const
+                            level: classificarNivelSom(evento.tipoSom.nomeSom)
                         }))}
                     userName={userName}
                     userEmail={userEmail}
