@@ -270,10 +270,8 @@ export function usePersistenciaSons(
 
             const selecionado =
                 contexto.indicesSons === null ||
+                contexto.indicesSons.length === 0 ||
                 contexto.indicesSons.includes(resultado.indice);
-
-            // Sons nao selecionados tambem entram no historico.
-            // Preserva a opcao de 50% para sons selecionados.
 
             const limiteHistorico = selecionado
                 ? Math.min(60, confiancaMinima)
@@ -349,31 +347,38 @@ export function usePersistenciaSons(
                 continue;
             }
 
-        registrarEvento(
-            {
-                tipoSom: nomeSom,
-                nivelConfianca: confianca,
-                idAmbiente: contexto.ambiente.id,
-                dataHora
-            },
-            token
-        )
-            .then(evento => {
-                if (obterToken() !== token) return;
+            registrarEvento(
+                {
+                    tipoSom: nomeSom,
+                    nivelConfianca: confianca,
+                    idAmbiente: contexto.ambiente.id,
+                    dataHora
+                },
+                token
+            )
+                .then(evento => {
+                    if (obterToken() !== token) return;
 
                     ultimosRegistros.current.set(chave, {
                         instante: Date.now(),
                         confianca: confiancaAtual
                     });
 
+                    const eventoNormalizado: EventoSonoroResponse = {
+                        ...evento,
+                        ambiente: evento.ambiente?.id
+                            ? evento.ambiente
+                            : contexto.ambiente
+                    };
+
                     if (elegivelParaAlerta) {
-                        idsAlertaveis.current.add(evento.id);
+                        idsAlertaveis.current.add(eventoNormalizado.id);
                     }
 
                     setEventos(anteriores => [
-                        evento,
+                        eventoNormalizado,
                         ...anteriores.filter(
-                            item => item.id !== evento.id
+                            item => item.id !== eventoNormalizado.id
                         )
                     ]);
 

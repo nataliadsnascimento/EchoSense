@@ -36,7 +36,6 @@ import { CustomizeEnvironmentDesktop } from './pages/desktop/CustomizeEnvironmen
 import { HomeDesktop } from './pages/desktop/HomeDesktop';
 import { AdvancedAnalysisDesktop } from './pages/desktop/AdvancedAnalysisDesktop';
 import { SoundDetectorDesktop } from './pages/desktop/SoundDetectorDesktop';
-import { AlertScreenDesktop } from './pages/desktop/AlertScreenDesktop';
 import { AlertHistoryDesktop } from './pages/desktop/AlertHistoryDesktop';
 import { AlertDetectedDesktop, type DetectedAlertData } from './pages/desktop/AlertDetectedDesktop';
 import { AlertDetailsDesktop } from './pages/desktop/AlertDetailsDesktop';
@@ -72,6 +71,41 @@ import { Sidebar } from './components/Sidebar';
 import { ConfirmModal } from './components/ConfirmModal';
 
 // === Funções auxiliares ===
+
+const CORES_FREQUENCIA = [
+    'bg-purple-500',
+    'bg-fuchsia-500',
+    'bg-violet-400',
+    'bg-indigo-400',
+    'bg-sky-400'
+];
+
+function calcularSonsMaisFrequentes(
+    eventosBase: EventoSonoroResponse[],
+    limite = 5
+): { name: string; percentage: number; color: string }[] {
+    if (eventosBase.length === 0) return [];
+
+    const contagem = new Map<string, number>();
+
+    for (const evento of eventosBase) {
+        const nome = evento.tipoSom?.nomeSom?.trim();
+        if (!nome) continue;
+        contagem.set(nome, (contagem.get(nome) ?? 0) + 1);
+    }
+
+    const total = Array.from(contagem.values()).reduce((acc, qtd) => acc + qtd, 0);
+    if (total === 0) return [];
+
+    return Array.from(contagem.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limite)
+        .map(([name, quantidade], index) => ({
+            name,
+            percentage: Math.round((quantidade / total) * 100),
+            color: CORES_FREQUENCIA[index % CORES_FREQUENCIA.length]
+        }));
+}
 
 function obterTipoAmbiente(nome: string): string {
 
@@ -381,10 +415,10 @@ export function App() {
 
         const novo = novos.find(
             evento =>
-                idsAlertaveis.has(evento.id) &&
-                evento.ambiente?.id === ambiente.id &&
-                configuracaoDeteccao.confiancaMinima !== null &&
-                evento.confianca >= configuracaoDeteccao.confiancaMinima
+                (idsAlertaveis.has(evento.id) ||
+                    (configuracaoDeteccao.confiancaMinima !== null &&
+                        evento.confianca >= configuracaoDeteccao.confiancaMinima)) &&
+                (!evento.ambiente?.id || evento.ambiente.id === ambiente.id)
         );
 
         if (!novo) return;
@@ -397,9 +431,9 @@ export function App() {
         setAlertaAtivo(anterior => anterior ?? {
             id: novo.id,
             soundName: nomeDoSom,
-            confidence: `${Math.round(novo.confianca)}%`,
-            time: formatarDataHora(novo.dataHora),
-            environment: novo.ambiente?.nomeAmbiente || ambienteAtual,
+            confidence: confiancaFormatada,
+            time: horarioFormatado,
+            environment: nomeAmbienteEvento,
             icon: getSoundIconComponent(nomeDoSom, 18)
         });
 
@@ -915,14 +949,18 @@ export function App() {
 
         if (telaAtual === 'home') {
 
+            const eventosDoAmbiente = eventosVisiveis.filter(
+                evento =>
+                    configuracaoDeteccao.confiancaMinima !== null &&
+                    evento.confianca >= configuracaoDeteccao.confiancaMinima &&
+                    evento.ambiente?.id === ambiente?.id
+            );
+
+            const sonsFrequentesHome = calcularSonsMaisFrequentes(eventosDoAmbiente);
+
             return (
                 <HomeDesktop
-                    alerts={eventosVisiveis
-                        .filter(evento =>
-                            configuracaoDeteccao.confiancaMinima !== null &&
-                            evento.confianca >= configuracaoDeteccao.confiancaMinima &&
-                            evento.ambiente?.id === ambiente?.id
-                        )
+                    alerts={eventosDoAmbiente
                         .sort((a, b) => b.id - a.id)
                         .slice(0, 5)
                         .map(evento => ({
@@ -932,6 +970,7 @@ export function App() {
                             confidence: `${Math.round(evento.confianca)}%`,
                             level: classificarNivelSom(evento.tipoSom.nomeSom)
                         }))}
+                    frequentSounds={sonsFrequentesHome}
                     userName={userName}
                     userEmail={userEmail}
                     currentEnvironment={ambienteAtual}
@@ -1682,13 +1721,6 @@ export function App() {
                     ) : null}
 
                 </div>
-            )}
-
-            {alertaAtivo && alertaTelaCheiaAtivo && (
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none fixed inset-0 z-40 border-4 border-[#A78BFA] shadow-[inset_0_0_40px_rgba(167,139,250,0.45)] animate-pulse"
-                />
             )}
         </>
     );
