@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import React, { useState } from 'react';
-import { ChevronLeft, Home, Clock, Search, Bell, User, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronLeft, Home, Clock, Search, Bell, User, Check, Wifi } from 'lucide-react';
 
 interface OfflineSyncProps {
     onBack: () => void;
@@ -12,7 +12,7 @@ interface OfflineSyncProps {
         date?: string;
         icon?: ReactNode;
     }>;
-    onSyncComplete?: () => void;
+    onSyncComplete?: () => Promise<void> | void;
 }
 
 function getEventIcon(name: string) {
@@ -32,26 +32,63 @@ export const OfflineSync: React.FC<OfflineSyncProps> = ({
                                                             eventosPendentes = [],
                                                             onSyncComplete
                                                         }) => {
+    const [isOnline, setIsOnline] = useState<boolean>(
+        typeof navigator !== 'undefined' ? navigator.onLine : true
+    );
+    const [sincronizando, setSincronizando] = useState(false);
+    const [erroSync, setErroSync] = useState<string | null>(null);
     const [sincronizado, setSincronizado] = useState(false);
     const [dadosSincronizados, setDadosSincronizados] = useState({
         quantidade: 0,
         dataHora: ''
     });
 
-    const handleSyncNow = () => {
-        const qtd = eventosPendentes.length;
-        const agora = new Date();
-        const dataFormatada = agora.toLocaleDateString('pt-BR');
-        const horaFormatada = agora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    useEffect(() => {
+        const handleOnline = () => setIsOnline(true);
+        const handleOffline = () => setIsOnline(false);
 
-        setDadosSincronizados({
-            quantidade: qtd,
-            dataHora: `${dataFormatada} ${horaFormatada}`
-        });
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
 
-        // Dispara a tela de sucesso dinamicamente ao concluir
-        setSincronizado(true);
-        if (onSyncComplete) onSyncComplete();
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, []);
+
+    const handleSyncNow = async () => {
+        if (sincronizando) return;
+
+        if (!isOnline) {
+            setErroSync('Sem conexão com a internet no momento.');
+            return;
+        }
+
+        setSincronizando(true);
+        setErroSync(null);
+
+        try {
+            const qtd = eventosPendentes.length;
+            await onSyncComplete?.();
+
+            const agora = new Date();
+            const dataFormatada = agora.toLocaleDateString('pt-BR');
+            const horaFormatada = agora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            setDadosSincronizados({
+                quantidade: qtd,
+                dataHora: `${dataFormatada} ${horaFormatada}`
+            });
+            setSincronizado(true);
+        } catch (err) {
+            setErroSync(
+                err instanceof Error
+                    ? err.message
+                    : 'Não foi possível sincronizar os eventos.'
+            );
+        } finally {
+            setSincronizando(false);
+        }
     };
 
     return (
@@ -77,20 +114,28 @@ export const OfflineSync: React.FC<OfflineSyncProps> = ({
 
                 {!sincronizado ? (
                     <>
-                        {/* ── ESTADO 1: OFFLINE / PENDENTE ── */}
+                        {/* ── ESTADO 1: CONEXÃO / PENDENTE ── */}
                         <div style={{ background: 'white', borderRadius: 24, border: '1px solid #EFEAF8', padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', boxShadow: '0 4px 12px rgba(92, 60, 146, 0.04)', flexShrink: 0 }}>
                             <div style={{ width: 140, height: 112, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7C3AED' }}>
-                                <svg width="124" height="96" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M19.36 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.64-4.96z" fill="#7C3AED" opacity="0.95"/>
-                                    <path d="M9 15c.6-.6 1.4-1.2 3.2-1.2 1.3 0 2.2.4 2.8.9M7.2 12.2c1.2-1 2.6-1.6 5.4-1.6 1.3 0 2.5.3 3.6.8" stroke="white" strokeWidth="1.6" strokeLinecap="round" fill="none"/>
-                                    <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="white" strokeWidth="2.4" strokeLinecap="round"/>
-                                </svg>
+                                {isOnline ? (
+                                    <div style={{ width: 84, height: 84, borderRadius: '50%', background: '#EDE8F7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#5c3c92' }}>
+                                        <Wifi size={40} strokeWidth={2.2} />
+                                    </div>
+                                ) : (
+                                    <svg width="124" height="96" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M19.36 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.64-4.96z" fill="#7C3AED" opacity="0.95"/>
+                                        <path d="M9 15c.6-.6 1.4-1.2 3.2-1.2 1.3 0 2.2.4 2.8.9M7.2 12.2c1.2-1 2.6-1.6 5.4-1.6 1.3 0 2.5.3 3.6.8" stroke="white" strokeWidth="1.6" strokeLinecap="round" fill="none"/>
+                                        <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="white" strokeWidth="2.4" strokeLinecap="round"/>
+                                    </svg>
+                                )}
                             </div>
                             <h2 style={{ fontSize: 16, fontWeight: 700, color: '#1A102F', margin: '0 0 4px' }}>
-                                Você está offline
+                                {isOnline ? 'Você está online' : 'Você está offline'}
                             </h2>
                             <span style={{ fontSize: 12, color: '#7E7694' }}>
-                                {eventosPendentes.length} {eventosPendentes.length === 1 ? 'evento aguardando sincronização' : 'eventos aguardando sincronização'}
+                                {eventosPendentes.length === 0
+                                    ? 'Nenhum evento aguardando sincronização'
+                                    : `${eventosPendentes.length} ${eventosPendentes.length === 1 ? 'evento aguardando sincronização' : 'eventos aguardando sincronização'}`}
                             </span>
                         </div>
 
@@ -130,28 +175,46 @@ export const OfflineSync: React.FC<OfflineSyncProps> = ({
                             </div>
                         )}
 
+                        {erroSync && (
+                            <p role="alert" style={{ fontSize: 12, color: '#DC2626', textAlign: 'center', margin: 0 }}>
+                                {erroSync}
+                            </p>
+                        )}
+
                         {/* Botão Sincronizar Agora */}
                         <button
-                            onClick={handleSyncNow}
+                            type="button"
+                            disabled={sincronizando || !isOnline || eventosPendentes.length === 0}
+                            onClick={() => void handleSyncNow()}
                             style={{
-                                background: 'var(--purple, #5c3c92)',
+                                background: (!isOnline || eventosPendentes.length === 0 || sincronizando)
+                                    ? '#C7BCE0'
+                                    : 'var(--purple, #5c3c92)',
                                 color: 'white',
                                 border: 'none',
                                 borderRadius: 16,
                                 padding: '14px',
                                 fontSize: 14,
                                 fontWeight: 700,
-                                cursor: 'pointer',
+                                cursor: (!isOnline || eventosPendentes.length === 0 || sincronizando) ? 'not-allowed' : 'pointer',
                                 textAlign: 'center',
                                 boxShadow: '0 4px 12px rgba(92, 60, 146, 0.2)',
                                 flexShrink: 0
                             }}
                         >
-                            Sincronizar agora
+                            {sincronizando
+                                ? 'Sincronizando...'
+                                : !isOnline
+                                    ? 'Aguardando conexão'
+                                    : eventosPendentes.length > 0
+                                        ? 'Sincronizar agora'
+                                        : 'Tudo sincronizado'}
                         </button>
 
                         <p style={{ fontSize: 11, color: '#7E7694', textAlign: 'center', margin: '0 16px 8px', lineHeight: 1.4, flexShrink: 0 }}>
-                            A sincronização será feita automaticamente quando a conexão for restaurada.
+                            {isOnline
+                                ? 'Sua conexão está ativa. Envie os eventos pendentes quando desejar.'
+                                : 'A sincronização será feita automaticamente quando a conexão for restaurada.'}
                         </p>
                     </>
                 ) : (
@@ -186,6 +249,7 @@ export const OfflineSync: React.FC<OfflineSyncProps> = ({
                         </div>
 
                         <button
+                            type="button"
                             onClick={onBack}
                             style={{
                                 background: 'var(--purple, #5c3c92)',
