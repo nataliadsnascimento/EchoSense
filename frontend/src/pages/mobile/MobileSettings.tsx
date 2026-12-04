@@ -13,6 +13,7 @@ import {
     User,
     MapPin,
     Sliders,
+    SlidersHorizontal,
     Zap,
     LogOut,
     Pencil,
@@ -34,6 +35,32 @@ interface Props {
     onVoltar: () => void;
     onSair: () => void;
     onNavigate?: (tab: string) => void;
+}
+
+interface PreferenciasMobile {
+    alertaTelaCheia: boolean;
+    altoContraste: boolean;
+}
+
+const STORAGE_PREFERENCIAS_KEY = '@echosense:preferencias_usuario';
+
+function lerPreferenciasIniciais(): PreferenciasMobile {
+    try {
+        const salvo = localStorage.getItem(STORAGE_PREFERENCIAS_KEY);
+        if (salvo) {
+            const parsed = JSON.parse(salvo) as Partial<PreferenciasMobile>;
+            return {
+                alertaTelaCheia: parsed.alertaTelaCheia ?? true,
+                altoContraste: parsed.altoContraste ?? false
+            };
+        }
+    } catch {
+    }
+
+    return {
+        alertaTelaCheia: true,
+        altoContraste: false
+    };
 }
 
 function dividirNomeSobrenome(nomeCompleto: string): { nome: string; sobrenome: string } {
@@ -65,7 +92,7 @@ export function MobileSettings({
                                    onNavigate,
                                    alertasFisicos
                                }: Props) {
-    const [modalAberto, setModalAberto] = useState<'editar' | 'senha' | null>(null);
+    const [modalAberto, setModalAberto] = useState<'editar' | 'senha' | 'preferencias' | null>(null);
 
     const usuarioAtual = obterUsuario();
     const iniciais = dividirNomeSobrenome(nome);
@@ -76,6 +103,10 @@ export function MobileSettings({
 
     const [novaSenha, setNovaSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
+
+    const [preferencias, setPreferencias] = useState<PreferenciasMobile>(
+        () => lerPreferenciasIniciais()
+    );
 
     const [salvandoModal, setSalvandoModal] = useState(false);
     const [erroModal, setErroModal] = useState<string | null>(null);
@@ -89,7 +120,18 @@ export function MobileSettings({
         setEmailEdit(email || atual?.email || '');
     }, [nome, email]);
 
-    function abrirModal(tipo: 'editar' | 'senha') {
+    useEffect(() => {
+        try {
+            document.documentElement.classList.toggle(
+                'alto-contraste',
+                Boolean(preferencias.altoContraste)
+            );
+            localStorage.setItem(STORAGE_PREFERENCIAS_KEY, JSON.stringify(preferencias));
+        } catch {
+        }
+    }, [preferencias]);
+
+    function abrirModal(tipo: 'editar' | 'senha' | 'preferencias') {
         const atual = obterUsuario();
         const partes = dividirNomeSobrenome(nome);
         setNomeEdit(atual?.nome || partes.nome);
@@ -182,6 +224,21 @@ export function MobileSettings({
         }
     }
 
+    function handleSalvarPreferencias(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        try {
+            localStorage.setItem(STORAGE_PREFERENCIAS_KEY, JSON.stringify(preferencias));
+            document.documentElement.classList.toggle(
+                'alto-contraste',
+                Boolean(preferencias.altoContraste)
+            );
+            setErroModal(null);
+            setSucessoModal('Preferências salvas com sucesso.');
+        } catch {
+            setErroModal('Não foi possível salvar as preferências localmente.');
+        }
+    }
+
     return (
         <section className="flex-1 bg-[#F8F7FA] flex flex-col font-sans relative overflow-hidden text-gray-800">
             <div className="w-full h-7 bg-[#4C3B78] shrink-0" />
@@ -224,7 +281,7 @@ export function MobileSettings({
                     </div>
                 </div>
 
-                {/* Conta e segurança */}
+                {/* Conta e preferências */}
                 <div className="rounded-[20px] bg-white mb-3.5 border border-gray-100 shadow-xs overflow-hidden">
                     <button
                         type="button"
@@ -246,7 +303,7 @@ export function MobileSettings({
                     <button
                         type="button"
                         onClick={() => abrirModal('senha')}
-                        className="w-full p-4 flex items-center justify-between gap-3 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
+                        className="w-full p-4 flex items-center justify-between gap-3 border-b border-gray-100 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
                     >
                         <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
@@ -255,6 +312,27 @@ export function MobileSettings({
                             <div className="min-w-0">
                                 <p className="text-xs font-bold text-gray-800">Alterar senha</p>
                                 <p className="text-[11px] text-gray-500 truncate">Atualize sua senha de acesso</p>
+                            </div>
+                        </div>
+                        <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => abrirModal('preferencias')}
+                        className="w-full p-4 flex items-center justify-between gap-3 hover:bg-purple-50/40 transition-colors text-left cursor-pointer"
+                    >
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#F3EFFA] text-[#5D4A88] flex items-center justify-center shrink-0">
+                                <SlidersHorizontal size={17} strokeWidth={2} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-xs font-bold text-gray-800">Preferências</p>
+                                <p className="text-[11px] text-gray-500 truncate">
+                                    {preferencias.altoContraste
+                                        ? 'Alto contraste ativado • Alertas visuais'
+                                        : 'Alertas visuais e alto contraste'}
+                                </p>
                             </div>
                         </div>
                         <ChevronRight size={16} className="text-gray-400 shrink-0" />
@@ -391,7 +469,7 @@ export function MobileSettings({
 
             <BottomNav activeTab="perfil" onNavigate={onNavigate} />
 
-            {/* Modal Editar Perfil / Alterar Senha */}
+            {/* Modal Editar Perfil / Alterar Senha / Preferências */}
             {modalAberto && (
                 <div
                     className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
@@ -403,7 +481,11 @@ export function MobileSettings({
                     >
                         <div className="flex items-center justify-between mb-3">
                             <h2 className="text-base font-bold text-[#5D4A88]">
-                                {modalAberto === 'editar' ? 'Editar perfil' : 'Alterar senha'}
+                                {modalAberto === 'editar'
+                                    ? 'Editar perfil'
+                                    : modalAberto === 'senha'
+                                        ? 'Alterar senha'
+                                        : 'Preferências'}
                             </h2>
                             <button
                                 type="button"
@@ -479,7 +561,7 @@ export function MobileSettings({
                                     </button>
                                 </div>
                             </form>
-                        ) : (
+                        ) : modalAberto === 'senha' ? (
                             <form onSubmit={handleSalvarSenha} className="flex flex-col gap-3">
                                 <div>
                                     <label className="block text-[11px] font-bold text-[#5D4A88] mb-1">Nova senha</label>
@@ -533,6 +615,80 @@ export function MobileSettings({
                                         className="flex-1 py-2.5 rounded-xl bg-[#5D4A88] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                                     >
                                         {salvandoModal ? 'Salvando...' : 'Alterar'}
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleSalvarPreferencias} className="flex flex-col gap-3">
+                                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
+                                    <div>
+                                        <span className="text-xs font-bold text-gray-800 block">
+                                            Alerta visual em tela cheia
+                                        </span>
+                                        <span className="text-[11px] text-gray-500 block">
+                                            Destaque imediato ao detectar sons
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        checked={preferencias.alertaTelaCheia}
+                                        onChange={(e) =>
+                                            setPreferencias((prev) => ({
+                                                ...prev,
+                                                alertaTelaCheia: e.target.checked
+                                            }))
+                                        }
+                                        className="w-4 h-4 accent-[#5D4A88]"
+                                    />
+                                </label>
+
+                                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
+                                    <div>
+                                        <span className="text-xs font-bold text-gray-800 block">
+                                            Alto contraste na leitura
+                                        </span>
+                                        <span className="text-[11px] text-gray-500 block">
+                                            Reforça o contraste visual da interface
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        checked={preferencias.altoContraste}
+                                        onChange={(e) =>
+                                            setPreferencias((prev) => ({
+                                                ...prev,
+                                                altoContraste: e.target.checked
+                                            }))
+                                        }
+                                        className="w-4 h-4 accent-[#5D4A88]"
+                                    />
+                                </label>
+
+                                {erroModal && (
+                                    <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 p-2 rounded-xl">
+                                        {erroModal}
+                                    </p>
+                                )}
+
+                                {sucessoModal && (
+                                    <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
+                                        {sucessoModal}
+                                    </p>
+                                )}
+
+                                <div className="flex gap-2 mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setModalAberto(null)}
+                                        className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 cursor-pointer"
+                                    >
+                                        Fechar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="flex-1 py-2.5 rounded-xl bg-[#5D4A88] text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        Salvar
                                     </button>
                                 </div>
                             </form>
