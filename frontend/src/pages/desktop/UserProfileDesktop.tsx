@@ -16,7 +16,11 @@ import {
     Laptop,
     Smartphone,
     Tablet,
-    CheckCircle2
+    CheckCircle2,
+    Eye,
+    EyeOff,
+    Check,
+    Circle
 } from 'lucide-react';
 
 import { SidebarDesktop } from '../../components/SidebarDesktop';
@@ -161,6 +165,32 @@ function dividirNomeSobrenome(nomeCompleto: string): { nome: string; sobrenome: 
     };
 }
 
+function avaliarRestricoesSenha(senha: string, senhaAtual: string) {
+    const temTamanhoMinimo = senha.length >= 8;
+    const temMaiuscula = /[A-Z]/.test(senha);
+    const temMinuscula = /[a-z]/.test(senha);
+    const temNumero = /\d/.test(senha);
+    const diferenteDaAtual =
+        senha.length > 0 &&
+        (senhaAtual.length === 0 || senha !== senhaAtual);
+
+    const todasAtendidas =
+        temTamanhoMinimo &&
+        temMaiuscula &&
+        temMinuscula &&
+        temNumero &&
+        diferenteDaAtual;
+
+    return {
+        temTamanhoMinimo,
+        temMaiuscula,
+        temMinuscula,
+        temNumero,
+        diferenteDaAtual,
+        todasAtendidas
+    };
+}
+
 export function UserProfileDesktop({
                                        userName,
                                        userEmail,
@@ -184,6 +214,10 @@ export function UserProfileDesktop({
 
     const [novaSenha, setNovaSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
+    const [senhaAtual, setSenhaAtual] = useState('');
+    const [mostrarSenhaAtual, setMostrarSenhaAtual] = useState(false);
+    const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
+    const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
 
     const [dispositivos, setDispositivos] = useState<DispositivoConectado[]>(
         () => carregarDispositivosIniciais()
@@ -238,14 +272,22 @@ export function UserProfileDesktop({
         (opcao) => opcao.id === opcaoSelecionada
     );
 
+    const statusSenha = avaliarRestricoesSenha(novaSenha, senhaAtual);
+    const senhasConferem =
+        confirmarSenha.length > 0 && novaSenha === confirmarSenha;
+
     function abrirOpcao(id: string) {
         const atual = obterUsuario();
         const partes = dividirNomeSobrenome(userName);
         setNomeEdit(atual?.nome || partes.nome);
         setSobrenomeEdit(atual?.sobrenome || partes.sobrenome);
         setEmailEdit(userEmail || atual?.email || '');
+        setSenhaAtual('');
         setNovaSenha('');
         setConfirmarSenha('');
+        setMostrarSenhaAtual(false);
+        setMostrarNovaSenha(false);
+        setMostrarConfirmarSenha(false);
         setErroModal(null);
         setSucessoModal(null);
         setOpcaoSelecionada(id);
@@ -297,8 +339,23 @@ export function UserProfileDesktop({
             return;
         }
 
-        if (novaSenha.length < 6) {
-            setErroModal('A nova senha deve ter no mínimo 6 caracteres.');
+        if (!senhaAtual.trim()) {
+            setErroModal('Informe sua senha atual.');
+            return;
+        }
+
+        if (novaSenha === senhaAtual) {
+            setErroModal('A nova senha não pode ser igual à senha atual.');
+            return;
+        }
+
+        if (!statusSenha.temTamanhoMinimo) {
+            setErroModal('A nova senha deve ter no mínimo 8 caracteres.');
+            return;
+        }
+
+        if (!statusSenha.temMaiuscula || !statusSenha.temMinuscula || !statusSenha.temNumero) {
+            setErroModal('A nova senha deve conter letra maiúscula, letra minúscula e número.');
             return;
         }
 
@@ -319,8 +376,12 @@ export function UserProfileDesktop({
                 senha: novaSenha
             });
             onAtualizarUsuario?.(atualizado);
+            setSenhaAtual('');
             setNovaSenha('');
             setConfirmarSenha('');
+            setMostrarSenhaAtual(false);
+            setMostrarNovaSenha(false);
+            setMostrarConfirmarSenha(false);
             setSucessoModal('Senha alterada com sucesso.');
         } catch (err) {
             setErroModal(
@@ -683,35 +744,130 @@ export function UserProfileDesktop({
                                 </div>
                             </form>
                         ) : opcaoAberta.id === 'senha' ? (
-                            <form onSubmit={handleSalvarSenha} className="mt-4 flex flex-col gap-4">
-                                <div>
-                                    <label className="block text-xs font-semibold text-[#C4B2FF] mb-1.5">
-                                        Nova senha
+                            <form onSubmit={handleSalvarSenha} className="mt-4 flex flex-col gap-3.5">
+                                {/* Card: Senha atual */}
+                                <div className="rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5">
+                                    <label
+                                        htmlFor="senha-atual-input"
+                                        className="block text-xs font-semibold text-[#C4B2FF] mb-1.5"
+                                    >
+                                        Senha atual
                                     </label>
-                                    <input
-                                        type="password"
-                                        required
-                                        minLength={6}
-                                        value={novaSenha}
-                                        onChange={(e) => setNovaSenha(e.target.value)}
-                                        placeholder="Mínimo de 6 caracteres"
-                                        className="w-full rounded-xl border border-[#352C57] bg-[#1C1830] px-4 py-2.5 text-sm text-white focus:border-[#6C47FF] focus:outline-none"
-                                    />
+                                    <div className="relative flex items-center">
+                                        <input
+                                            id="senha-atual-input"
+                                            type={mostrarSenhaAtual ? 'text' : 'password'}
+                                            required
+                                            value={senhaAtual}
+                                            onChange={(e) => setSenhaAtual(e.target.value)}
+                                            placeholder="Digite sua senha atual"
+                                            className="w-full rounded-xl border border-[#352C57] bg-[#131024] py-2.5 pl-3.5 pr-11 text-sm text-white placeholder-[#7F7899] focus:border-[#6C47FF] focus:outline-none"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setMostrarSenhaAtual((prev) => !prev)}
+                                            aria-label={mostrarSenhaAtual ? 'Ocultar senha atual' : 'Mostrar senha atual'}
+                                            className="absolute right-2.5 rounded-lg p-1.5 text-[#B4AEC9] transition-colors hover:bg-[#25203E] hover:text-white cursor-pointer"
+                                        >
+                                            {mostrarSenhaAtual ? <EyeOff size={17} /> : <Eye size={17} />}
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <label className="block text-xs font-semibold text-[#C4B2FF] mb-1.5">
+                                {/* Card: Nova senha + checklist de restrições */}
+                                <div className="rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5">
+                                    <label
+                                        htmlFor="nova-senha-input"
+                                        className="block text-xs font-semibold text-[#C4B2FF] mb-1.5"
+                                    >
+                                        Nova senha
+                                    </label>
+                                    <div className="relative flex items-center">
+                                        <input
+                                            id="nova-senha-input"
+                                            type={mostrarNovaSenha ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={novaSenha}
+                                            onChange={(e) => setNovaSenha(e.target.value)}
+                                            placeholder="Crie uma nova senha segura"
+                                            className="w-full rounded-xl border border-[#352C57] bg-[#131024] py-2.5 pl-3.5 pr-11 text-sm text-white placeholder-[#7F7899] focus:border-[#6C47FF] focus:outline-none"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setMostrarNovaSenha((prev) => !prev)}
+                                            aria-label={mostrarNovaSenha ? 'Ocultar nova senha' : 'Mostrar nova senha'}
+                                            className="absolute right-2.5 rounded-lg p-1.5 text-[#B4AEC9] transition-colors hover:bg-[#25203E] hover:text-white cursor-pointer"
+                                        >
+                                            {mostrarNovaSenha ? <EyeOff size={17} /> : <Eye size={17} />}
+                                        </button>
+                                    </div>
+
+                                    <div className="mt-3 rounded-lg border border-[#25213D] bg-[#131024]/80 p-3">
+                                        <p className="mb-2 text-[11px] font-semibold text-[#C4B2FF]">
+                                            Requisitos da nova senha:
+                                        </p>
+                                        <ul className="flex flex-col gap-1.5 text-xs">
+                                            <li className={`flex items-center gap-2 ${statusSenha.diferenteDaAtual ? 'text-emerald-300' : 'text-[#9A94B2]'}`}>
+                                                {statusSenha.diferenteDaAtual ? <Check size={14} className="shrink-0 text-emerald-400" /> : <Circle size={12} className="shrink-0 text-[#6E678A]" />}
+                                                <span>Diferente da senha atual</span>
+                                            </li>
+                                            <li className={`flex items-center gap-2 ${statusSenha.temTamanhoMinimo ? 'text-emerald-300' : 'text-[#9A94B2]'}`}>
+                                                {statusSenha.temTamanhoMinimo ? <Check size={14} className="shrink-0 text-emerald-400" /> : <Circle size={12} className="shrink-0 text-[#6E678A]" />}
+                                                <span>Mínimo de 8 caracteres</span>
+                                            </li>
+                                            <li className={`flex items-center gap-2 ${statusSenha.temMaiuscula ? 'text-emerald-300' : 'text-[#9A94B2]'}`}>
+                                                {statusSenha.temMaiuscula ? <Check size={14} className="shrink-0 text-emerald-400" /> : <Circle size={12} className="shrink-0 text-[#6E678A]" />}
+                                                <span>Pelo menos uma letra maiúscula (A-Z)</span>
+                                            </li>
+                                            <li className={`flex items-center gap-2 ${statusSenha.temMinuscula ? 'text-emerald-300' : 'text-[#9A94B2]'}`}>
+                                                {statusSenha.temMinuscula ? <Check size={14} className="shrink-0 text-emerald-400" /> : <Circle size={12} className="shrink-0 text-[#6E678A]" />}
+                                                <span>Pelo menos uma letra minúscula (a-z)</span>
+                                            </li>
+                                            <li className={`flex items-center gap-2 ${statusSenha.temNumero ? 'text-emerald-300' : 'text-[#9A94B2]'}`}>
+                                                {statusSenha.temNumero ? <Check size={14} className="shrink-0 text-emerald-400" /> : <Circle size={12} className="shrink-0 text-[#6E678A]" />}
+                                                <span>Pelo menos um número (0-9)</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                {/* Card: Confirmar nova senha */}
+                                <div className="rounded-xl border border-[#2C2747] bg-[#1C1830] p-3.5">
+                                    <label
+                                        htmlFor="confirmar-senha-input"
+                                        className="block text-xs font-semibold text-[#C4B2FF] mb-1.5"
+                                    >
                                         Confirmar nova senha
                                     </label>
-                                    <input
-                                        type="password"
-                                        required
-                                        minLength={6}
-                                        value={confirmarSenha}
-                                        onChange={(e) => setConfirmarSenha(e.target.value)}
-                                        placeholder="Repita a nova senha"
-                                        className="w-full rounded-xl border border-[#352C57] bg-[#1C1830] px-4 py-2.5 text-sm text-white focus:border-[#6C47FF] focus:outline-none"
-                                    />
+                                    <div className="relative flex items-center">
+                                        <input
+                                            id="confirmar-senha-input"
+                                            type={mostrarConfirmarSenha ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={confirmarSenha}
+                                            onChange={(e) => setConfirmarSenha(e.target.value)}
+                                            placeholder="Repita a nova senha"
+                                            className="w-full rounded-xl border border-[#352C57] bg-[#131024] py-2.5 pl-3.5 pr-11 text-sm text-white placeholder-[#7F7899] focus:border-[#6C47FF] focus:outline-none"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setMostrarConfirmarSenha((prev) => !prev)}
+                                            aria-label={mostrarConfirmarSenha ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'}
+                                            className="absolute right-2.5 rounded-lg p-1.5 text-[#B4AEC9] transition-colors hover:bg-[#25203E] hover:text-white cursor-pointer"
+                                        >
+                                            {mostrarConfirmarSenha ? <EyeOff size={17} /> : <Eye size={17} />}
+                                        </button>
+                                    </div>
+
+                                    {confirmarSenha.length > 0 && (
+                                        <p className={`mt-2 text-xs font-medium ${senhasConferem ? 'text-emerald-300' : 'text-red-300'}`}>
+                                            {senhasConferem
+                                                ? 'As senhas coincidem.'
+                                                : 'As senhas ainda não coincidem.'}
+                                        </p>
+                                    )}
                                 </div>
 
                                 {erroModal && (
