@@ -47,3 +47,11 @@ img,
 svg {
   flex-shrink: 0;
 }
+
+html.alto-contraste {
+    filter: contrast(1.28) brightness(1.05);
+}
+
+html.alto-contraste * {
+    border-color: #9b87f5 !important;
+}
