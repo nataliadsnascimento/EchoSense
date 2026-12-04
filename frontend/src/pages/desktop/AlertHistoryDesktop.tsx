@@ -95,7 +95,7 @@ function getLevelBadgeClass(level: string) {
         case 'médio':
         case 'medio':
             return 'bg-[#251E3D] text-[#A88BFA]';
-        case 'baixo':
+        case 'normal':
             return 'bg-[#172E23] text-[#52C48A]';
         default:
             return 'bg-[#251E3D] text-[#A88BFA]';
@@ -209,7 +209,7 @@ export function AlertHistoryDesktop({
     }, [availableEnvironments, currentEnvironment]);
 
     const availableLevels = useMemo(() => {
-        const baseLevels = ['Crítico', 'Alto', 'Médio', 'Baixo'];
+        const baseLevels = ['Crítico', 'Alto', 'Médio', 'Normal'];
         const dynamicLevels = items
             .map((item) => item.level)
             .filter(
